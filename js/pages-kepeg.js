@@ -160,7 +160,7 @@ Pages.sk = async function (tab) {
 Pages.skBaru = async function (edit) {
   if (!hasRole('KS')) return go('/sk');
   const [tp, pg] = await Promise.all([API.call('skTemplates'), API.call('pegawaiList', { unit_id: unitParam() })]);
-  const peg = pg.items.filter(p => !(p.roles || '').match(/(^|,)(KY|SDM|PY)(,|$)/));
+  const peg = pg.items.filter(p => !(p.roles || '').match(/(^|,)(KY|SDM|PY)(,|$)/) || (p.roles || '').match(/(^|,)KS(,|$)/)); // pengurus yayasan yang merangkap Kepsek tetap bisa dibuatkan SK
   $('#view').innerHTML = pageHead('Surat Keputusan', 'Usulkan SK', 'Usulan akan ditinjau dan disahkan oleh Ketua Yayasan', `<a class="btn btn-ghost" href="#/sk">${ic('arrow_back')} Batal</a>`) +
   `<form id="skf"><div class="grid g-2-1"><div class="stack">
     <div class="card card-pad"><div class="form g2">
