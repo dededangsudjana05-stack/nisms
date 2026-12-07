@@ -19,17 +19,88 @@ function ttdBlock({ atas = [], jabatan, nama, ttd, cap, kiri = false }) {
 Pages.cetak = async function (jenis, id) {
   S.shell = false;
   $('#app').innerHTML = `<div class="cetak-bar no-print"><div class="row"><button class="btn btn-on-navy btn-sm" onclick="history.back()">${ic('arrow_back')} Kembali</button><b id="ct-judul" class="hide-m">Dokumen</b></div>
-    <div class="row"><span class="small hide-m" style="opacity:.85">Gunakan Chrome · Ukuran kertas A4 · Margin: None · centang "Background graphics"</span><button class="btn btn-gold btn-sm" id="ct-print">${ic('print')} Cetak / Simpan PDF</button></div></div>
-    <div class="cetak-wrap"><div class="sheet"><img class="kop-fixed" src="assets/kop-a4.jpg" alt=""><div id="ct-body" style="padding:60mm 26mm">${skeleton(4)}</div></div></div>`;
+    <div class="row"><span class="small hide-m" style="opacity:.85" id="ct-info">Chrome · kertas A4 · Margin: None</span><button class="btn btn-gold btn-sm" id="ct-print">${ic('print')} Cetak / Simpan PDF</button></div></div>
+    <div class="cetak-wrap" id="ct-wrap"><div class="lembar"><img class="kop" src="assets/kop-a4.jpg" alt=""><div class="dok">${skeleton(4)}</div></div></div>`;
   $('#ct-print').onclick = () => window.print();
   let r;
   try { r = await RENDER[jenis](id); }
-  catch (e) { $('#ct-body').innerHTML = emptyState('error', 'Dokumen gagal dimuat', esc(e.message)); return; }
+  catch (e) { $('#ct-wrap .dok').innerHTML = emptyState('error', 'Dokumen gagal dimuat', esc(e.message)); return; }
   document.title = r.judul + ' — NISMS';
   $('#ct-judul').textContent = r.judul;
-  $('.sheet').innerHTML = `<img class="kop-fixed" src="assets/kop-a4.jpg" alt="">${r.draf ? `<div class="draf-mark">${esc(r.draf)}</div>` : ''}
-    <table class="pg"><thead><tr><td></td></tr></thead><tbody><tr><td class="dok">${r.html}</td></tr></tbody><tfoot><tr><td></td></tr></tfoot></table>`;
+  await paginate($('#ct-wrap'), r.html, r.draf);
+  const n = $$('#ct-wrap .lembar').length;
+  $('#ct-info').textContent = n + ' halaman · Chrome · kertas A4 · Margin: None';
 };
+
+/** Memecah isi dokumen menjadi lembar A4 berkop. Tabel dipecah per baris, daftar bernomor per butir. */
+async function paginate(wrap, html, draf) {
+  try { await document.fonts.ready; } catch (e) { }
+  const src = document.createElement('div'); src.innerHTML = html;
+  wrap.innerHTML = '';
+  let box;
+  const newPage = () => {
+    const pg = document.createElement('div'); pg.className = 'lembar';
+    pg.innerHTML = `<img class="kop" src="assets/kop-a4.jpg" alt="">${draf ? `<div class="draf-mark">${esc(draf)}</div>` : ''}<div class="dok"></div>`;
+    wrap.appendChild(pg); box = pg.querySelector('.dok');
+  };
+  const over = () => box.scrollHeight > box.clientHeight + 1;
+  const fresh = () => box.children.length === 0;
+
+  // Pecah satu baris tabel yang berisi daftar (ol/ul): butir yang muat tetap di halaman ini
+  function splitRow(r, tb) {
+    const list = r.querySelector('ol,ul');
+    if (!list || list.children.length < 2) return null;
+    const items = [...list.children];
+    const a = r.cloneNode(true), al = a.querySelector('ol,ul'); al.innerHTML = ''; tb.appendChild(a);
+    let k = 0;
+    for (; k < items.length; k++) { al.appendChild(items[k].cloneNode(true)); if (over()) { al.removeChild(al.lastChild); break; } }
+    if (k === 0 || k === items.length) { a.remove(); return null; }
+    const b = r.cloneNode(true), bl = b.querySelector('ol,ul');
+    [...bl.children].slice(0, k).forEach(x => x.remove());
+    bl.setAttribute('start', Number(list.getAttribute('start') || 1) + k);
+    [...b.cells].forEach(td => { if (!td.contains(bl)) td.innerHTML = ''; });
+    return b;
+  }
+
+  function placeTable(t) {
+    const shell = () => { const c = t.cloneNode(false); if (t.tHead) c.appendChild(t.tHead.cloneNode(true)); const tb = document.createElement('tbody'); c.appendChild(tb); box.appendChild(c); return [c, tb]; };
+    const rows = [...t.querySelectorAll(':scope > tbody > tr, :scope > tr')];
+    let [c, tb] = shell();
+    while (rows.length) {
+      const r = rows.shift();
+      tb.appendChild(r);
+      if (!over()) continue;
+      tb.removeChild(r);
+      const rest = splitRow(r, tb);
+      if (rest) rows.unshift(rest);
+      else if (!tb.rows.length && box.children.length === 1) { tb.appendChild(r); continue; } // tidak bisa dipecah: biarkan
+      else rows.unshift(r);
+      if (!tb.rows.length) c.remove();
+      newPage(); [c, tb] = shell();
+    }
+  }
+
+  function place(node) {
+    box.appendChild(node);
+    if (!over()) return;
+    box.removeChild(node);
+    if (node.tagName === 'TABLE' && node.querySelector('tr')) return placeTable(node);
+    if (!fresh()) { newPage(); return place(node); }
+    box.appendChild(node); // lebih besar dari satu halaman: tampilkan apa adanya
+  }
+
+  newPage();
+  [...src.childNodes].forEach(n => {
+    if (n.nodeType === 3) { if (!n.textContent.trim()) return; const sp = document.createElement('p'); sp.textContent = n.textContent; n = sp; }
+    if (n.nodeType !== 1) return;
+    place(n);
+  });
+  // Judul/sub-judul tidak boleh tertinggal sendirian di bawah halaman
+  $$('.lembar .dok', wrap).forEach((d, i, all) => {
+    const last = d.lastElementChild, next = all[i + 1];
+    if (last && next && last.classList.contains('sub-h')) next.prepend(last);
+  });
+}
 
 const RENDER = {
   /* ---------- SURAT KEPUTUSAN ---------- */

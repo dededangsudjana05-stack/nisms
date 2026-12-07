@@ -554,13 +554,11 @@ html.dark .bottom-nav a.active { color: var(--gold); }
    ========================================================== */
 .cetak-bar { position: sticky; top: 0; z-index: 20; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 16px; background: var(--primary); color: #fff; }
 .cetak-wrap { background: #DDE3EC; padding: 24px 0 60px; min-height: 100vh; overflow-x: auto; }
-.sheet { width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; box-shadow: 0 12px 36px rgba(0,0,0,.22); position: relative; color: #000; }
-.sheet .kop-fixed { position: absolute; top: 0; left: 0; width: 210mm; height: 297mm; z-index: 0; pointer-events: none; }
+.lembar { width: 210mm; height: 297mm; margin: 0 auto 10mm; background: #fff; box-shadow: 0 12px 36px rgba(0,0,0,.22); position: relative; overflow: hidden; color: #000; }
+.lembar > img.kop { position: absolute; top: 0; left: 0; width: 210mm; height: 297mm; z-index: 0; pointer-events: none; }
+.lembar > .dok { position: absolute; top: 40mm; left: 26mm; right: 17mm; height: 226mm; overflow: hidden; z-index: 1; font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.42; color: #000; }
+.lembar > .dok > :first-child { margin-top: 0; }
 .draf-mark { position: absolute; top: 120mm; left: 0; right: 0; text-align: center; font: 700 34pt Arial, sans-serif; color: rgba(186, 26, 26, .16); transform: rotate(-28deg); z-index: 2; pointer-events: none; letter-spacing: 2px; }
-table.pg { width: 100%; border-collapse: collapse; position: relative; z-index: 1; }
-table.pg > thead td { height: 40mm; padding: 0; }
-table.pg > tfoot td { height: 31mm; padding: 0; }
-td.dok { padding: 0 17mm 0 26mm; vertical-align: top; font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.42; color: #000; }
 .dok .c { text-align: center; } .dok .b { font-weight: 700; } .dok .u { text-decoration: underline; } .dok .i { font-style: italic; }
 .dok .mt { margin-top: 10px; }
 .dok p { margin: 4px 0 8px; text-align: justify; }
@@ -581,15 +579,14 @@ td.dok { padding: 0 17mm 0 26mm; vertical-align: top; font-family: "Times New Ro
 .ttd-blk .ttd-img { position: relative; height: 26mm; }
 .ttd-blk .ttd-img .cap { position: absolute; left: -12mm; top: 0; height: 26mm; opacity: .55; }
 .ttd-blk .ttd-img .sig { position: absolute; left: 6mm; top: 1mm; height: 23mm; }
-.dok table.bord tr, .dok table.data tr { page-break-inside: avoid; }
-@media (max-width: 860px) { .cetak-wrap { padding: 10px 0 40px; } .sheet { zoom: .46; } }
+@media (max-width: 860px) { .cetak-wrap { padding: 10px 0 40px; } .lembar { zoom: .46; } }
 @media print {
   @page { size: A4; margin: 0; }
   html, body { background: #fff !important; }
   .cetak-bar, #toasts, #loadbar { display: none !important; }
   .cetak-wrap { padding: 0; background: none; min-height: 0; }
-  .sheet { width: auto; min-height: 0; margin: 0; box-shadow: none; zoom: 1; }
-  .sheet .kop-fixed { position: fixed; }
-  .draf-mark { position: fixed; }
+  html, body { margin: 0 !important; }
+  .lembar { margin: 0; box-shadow: none; zoom: 1; page-break-after: always; break-after: page; }
+  .lembar:last-child { page-break-after: auto; break-after: auto; }
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 }
