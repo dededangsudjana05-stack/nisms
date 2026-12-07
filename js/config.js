@@ -3,7 +3,7 @@
    ========================================================== */
 window.NISMS_CONFIG = {
   // 1) Tempel URL Web App Apps Script (berakhiran /exec) di sini
-  GAS_URL: 'https://script.google.com/macros/s/AKfycbyv_pONWGuP9RIBdsxW-na6fJI2Ls_FH5AaxkWEbpoi11hml82ApPRa1jN3be1Ho8x8dA/exec,
+  GAS_URL: 'https://script.google.com/macros/s/AKfycbyv_pONWGuP9RIBdsxW-na6fJI2Ls_FH5AaxkWEbpoi11hml82ApPRa1jN3be1Ho8x8dA/exec',
 
   // 2) (Opsional) Client ID Google untuk tombol "Masuk dengan Google".
   //    Kosongkan bila cukup login dengan kode yang dikirim ke Gmail.
