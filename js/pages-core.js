@@ -238,7 +238,7 @@ Pages.rombelDetail = async function (id) {
 
 /* ---------- PENGATURAN (SDM Yayasan) ---------- */
 Pages.pengaturan = async function (tab = 'umum') {
-  const tabs = [['umum', 'Umum & Periode'], ['unit', 'Unit Sekolah'], ['jadwal', 'Jadwal Kerja'], ['rapor', 'Indikator Rapor'], ['dok', 'Jenis Dokumen'], ['sk', 'Template SK'], ['integrasi', 'Integrasi AI & Login']];
+  const tabs = [['umum', 'Umum & Periode'], ['unit', 'Unit Sekolah'], ['jadwal', 'Jadwal Kerja'], ['rapor', 'Indikator Rapor'], ['dok', 'Jenis Dokumen'], ['sk', 'Template SK'], ['kop', 'Kop & Stempel'], ['integrasi', 'Integrasi AI & Login']];
   $('#view').innerHTML = pageHead('Sistem', 'Pengaturan', 'Hanya dapat diubah oleh SDM Yayasan') + `<div class="tabs">${tabs.map(t => `<button class="tab ${t[0] === tab ? 'active' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('')}</div><div id="tab-body">${skeleton(2)}</div>`;
   $$('.tab').forEach(b => b.onclick = () => Pages.pengaturan(b.dataset.t));
   const body = $('#tab-body');
@@ -336,23 +336,43 @@ Pages.pengaturan = async function (tab = 'umum') {
     $('#jd').addEventListener('click', async e => { const b = e.target.closest('[data-j]'); if (b) form(r.items.find(x => x.id === b.dataset.j)); const d = e.target.closest('[data-jx]'); if (d && await confirmBox('Nonaktifkan jenis dokumen ini?', { danger: true })) { await run(null, () => API.call('jenisDokDelete', { id: d.dataset.jx })); Pages.pengaturan('dok'); } });
   }
   if (tab === 'sk') {
-    const r = await API.call('skTemplates', { semua: true });
-    body.innerHTML = `<div class="card card-pad mb"><b>Cara menyesuaikan format SK sekolah:</b><ol class="muted" style="margin:6px 0 0 18px;padding:0"><li>Klik <b>Buka di Google Docs</b> pada template yang ingin diubah.</li><li>Ganti isinya dengan format SK resmi sekolah (kop, menimbang, mengingat, dst.).</li><li>Biarkan kode seperti <code>{{nama}}</code>, <code>{{nomor}}</code>, <code>{{ttd}}</code> — sistem mengisinya otomatis.</li></ol>
-      <p class="small muted mt">Kode tersedia: {{nomor}} {{perihal}} {{nama}} {{niy}} {{jabatan}} {{unit}} {{alamat_unit}} {{kelas}} {{tahun_ajaran}} {{keterangan}} {{tgl_mulai}} {{tgl_akhir}} {{kota}} {{tgl_sah}} {{ttd}} {{nama_pengesah}} {{status_kepegawaian}} {{tempat_lahir}} {{tgl_lahir}} {{pendidikan}}</p></div>
-      <div class="row mb"><button class="btn btn-gold" id="tp-add">${ic('add')} Tambah Template</button></div><div class="card" id="tp"></div>`;
+    const r = await API.call('skTemplates', { semua: true }, { fresh: true });
+    body.innerHTML = `<div class="card card-pad mb"><b>Format isi SK</b><p class="small muted" style="margin:4px 0 0">Setiap SK tercetak di atas <b>kop resmi Yayasan</b>. Ubah teks Menimbang, Mengingat, Diktum (KESATU, KEDUA, …), dan Tembusan sesuai kebutuhan. Satu baris = satu butir; penomoran dibuat otomatis.</p>
+      <p class="small muted mt">Kode yang otomatis terisi: <code>{{nama}}</code> <code>{{niy}}</code> <code>{{jabatan}}</code> <code>{{unit}}</code> <code>{{kelas}}</code> <code>{{tahun_ajaran}}</code> <code>{{perihal}}</code> <code>{{tgl_mulai}}</code> <code>{{tgl_akhir}}</code> <code>{{keterangan}}</code> <code>{{kota}}</code> <code>{{status_kepegawaian}}</code></p></div>
+      <div class="row mb"><button class="btn btn-gold" id="tp-add">${ic('add')} Tambah Jenis SK</button></div><div class="card" id="tp"></div>`;
     dataTable($('#tp'), { rows: r.items, search: false, exportName: 'template-sk', columns: [
-      { key: 'nama', label: 'Template', render: x => `<b>${esc(x.nama)}</b><span class="sub">${esc(x.jenis)} · kode ${esc(x.kode)}</span>` },
+      { key: 'nama', label: 'Jenis SK', render: x => `<b>${esc(x.nama)}</b><span class="sub">${esc(x.jenis)} · kode nomor ${esc(x.kode)}</span>` },
+      { key: 'diktum', label: 'Diktum', render: x => `<span class="small">${lines0(x.diktum).length} butir</span>` },
       { key: 'aktif', label: 'Status', render: x => x.aktif === 'N' ? badge('Tidak Berlaku') : '<span class="badge b-green">Aktif</span>' },
-      { key: 'g', label: '', noExport: true, render: x => `${x.gdoc_url ? `<a class="btn btn-sm btn-outline" href="${esc(x.gdoc_url)}" target="_blank" rel="noopener">${ic('open_in_new')} Buka di Google Docs</a>` : ''} <button class="btn btn-sm btn-ghost" data-t="${x.id}">${ic('edit')}</button>` }] });
+      { key: 'g', label: '', noExport: true, render: x => `<button class="btn btn-sm btn-outline" data-t="${x.id}">${ic('edit')} Ubah teks</button>` }] });
     const form = x => {
-      const m = modal({ title: 'Template SK', body: `<form class="form" id="tf">${field('Nama template *', `<input type="text" name="nama" value="${esc(x.nama)}">`)}
-        ${field('Jenis', `<select name="jenis">${opt(['KONTRAK', 'TETAP', 'PENGANGKATAN', 'WALI_KELAS', 'GURU_KELAS', 'WKS', 'KEPSEK', 'LAINNYA'], x.jenis || 'LAINNYA')}</select>`, 'SK Tetap/Kontrak otomatis memperbarui status kepegawaian; Pengangkatan/WKS/Kepsek memperbarui jabatan.')}
-        ${field('Kode nomor', `<input type="text" name="kode" value="${esc(x.kode || 'SK')}">`)}${field('Tautan / ID Google Docs', `<input type="text" name="gdoc_id" value="${esc(x.gdoc_id)}" placeholder="https://docs.google.com/document/d/...">`, 'Dokumen harus dapat dibuka oleh akun pemilik aplikasi.')}
-        ${field('Status', `<select name="aktif">${opt([{ id: 'Y', nama: 'Aktif' }, { id: 'N', nama: 'Nonaktif' }], x.aktif || 'Y')}</select>`)}</form>`, foot: `<button class="btn btn-ghost" data-close>Batal</button><button class="btn btn-gold" id="tf-ok">Simpan</button>` });
+      const m = modal({ title: x.id ? 'Ubah Template: ' + esc(x.nama) : 'Tambah Jenis SK', wide: true, body: `<form class="form g3" id="tf">
+        ${field('Nama jenis SK *', `<input type="text" name="nama" value="${esc(x.nama)}">`)}
+        ${field('Jenis', `<select name="jenis">${opt(['KONTRAK', 'TETAP', 'PENGANGKATAN', 'WALI_KELAS', 'GURU_KELAS', 'WKS', 'KEPSEK', 'LAINNYA'], x.jenis || 'LAINNYA')}</select>`, 'Tetap/Kontrak memperbarui status kepegawaian; Pengangkatan/WKS/Kepsek memperbarui jabatan.')}
+        ${field('Kode nomor', `<input type="text" name="kode" value="${esc(x.kode || 'SK')}">`, 'mis. SK-WK → 001/SK-WK/YNIF/…')}
+        ${field('Menimbang (satu baris = a, b, c, …)', `<textarea name="menimbang" style="min-height:110px">${esc(x.menimbang)}</textarea>`, '', 'full')}
+        ${field('Mengingat (satu baris = 1, 2, 3, …)', `<textarea name="mengingat" style="min-height:110px">${esc(x.mengingat)}</textarea>`, '', 'full')}
+        ${field('Diktum (satu baris = KESATU, KEDUA, …)', `<textarea name="diktum" style="min-height:130px">${esc(x.diktum)}</textarea>`, 'Data pegawai (nama, NIY, jabatan, unit) otomatis tampil di bawah butir KESATU.', 'full')}
+        ${field('Tembusan', `<textarea name="tembusan" style="min-height:70px">${esc(x.tembusan)}</textarea>`, '', 'full')}
+        ${field('Status', `<select name="aktif">${opt([{ id: 'Y', nama: 'Aktif' }, { id: 'N', nama: 'Nonaktif' }], x.aktif || 'Y')}</select>`)}</form>`,
+        foot: `<button class="btn btn-ghost" data-close>Batal</button><button class="btn btn-gold" id="tf-ok">${ic('save')} Simpan</button>` });
       $('#tf-ok', m).onclick = async e => { const d = formObj($('#tf', m)); d.id = x.id; if (await run(e.target, () => API.call('skTemplateSave', d))) { m.close(); Pages.pengaturan('sk'); } };
     };
-    $('#tp-add').onclick = () => form({});
+    $('#tp-add').onclick = () => form({ menimbang: (r.items[0] || {}).menimbang, mengingat: (r.items[0] || {}).mengingat, tembusan: (r.items[0] || {}).tembusan, diktum: '{{keterangan}}' });
     $('#tp').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) form(r.items.find(x => x.id === b.dataset.t)); });
+  }
+  if (tab === 'kop') {
+    const keys = ['YAYASAN'].concat(S.units.map(u => u.id));
+    const aset = await API.call('dokAset', { stempel: keys }, { fresh: true });
+    body.innerHTML = `<div class="grid g-1-2"><div class="card card-pad"><b>Kop resmi</b><p class="small muted">Dipakai di SK, SOP, Rapor Kinerja, dan Laporan Supervisi.</p><img src="assets/kop-a4.jpg" alt="Kop" style="width:100%;border:1px solid var(--outline-variant);border-radius:8px"></div>
+      <div class="stack"><div class="card card-pad small"><b>${ic('info')} Tanda tangan & stempel</b><ul class="muted" style="padding-left:18px;margin:6px 0 0"><li><b>Tanda tangan</b> diunggah oleh masing-masing pengesah lewat menu <b>Profil Saya</b> (Ketua Yayasan untuk SK, Kepala Sekolah untuk SOP/rapor/supervisi).</li><li><b>Stempel</b> diunggah di bawah ini: stempel Yayasan untuk SK, stempel sekolah untuk dokumen tiap unit.</li><li>Gunakan gambar PNG berlatar transparan agar menyatu dengan tanda tangan.</li></ul></div>
+      ${keys.map(k => `<div class="card card-pad row between"><div class="row">${aset.stempel[k] ? `<img src="${aset.stempel[k]}" alt="" style="height:56px;max-width:140px;object-fit:contain;opacity:.8">` : `<span class="avatar" style="border-radius:10px;width:56px;height:56px">${ic('approval')}</span>`}
+        <div><b>${k === 'YAYASAN' ? 'Stempel Yayasan Nufais Ishlahul Fikri' : 'Stempel ' + esc(unitName(k))}</b><div class="small muted">${k === 'YAYASAN' ? 'Untuk Surat Keputusan' : 'Untuk SOP, rapor, supervisi unit ini'} · ${aset.stempel[k] ? 'sudah diunggah' : 'belum diunggah'}</div></div></div>
+        <label class="btn btn-sm btn-outline">${ic('upload')} ${aset.stempel[k] ? 'Ganti' : 'Unggah'}<input type="file" accept="image/png,image/jpeg" data-k="${k}" hidden></label></div>`).join('')}</div></div>`;
+    $$('input[data-k]', body).forEach(inp => inp.onchange = async () => {
+      const f = await fileToB64(inp.files[0], { maxW: 600, quality: .92 }).catch(x => { toast(x.message, 'error'); return null; });
+      if (f && await run(null, () => API.call('asetUpload', { key: inp.dataset.k, file: f }))) Pages.pengaturan('kop');
+    });
   }
   if (tab === 'integrasi') {
     const r = await API.call('settingsGet');
@@ -367,6 +387,8 @@ Pages.pengaturan = async function (tab = 'umum') {
     $('#gc-ok').onclick = async e => { await run(e.target, () => API.call('settingsSave', { google_client_id: formObj($('#gc')).google_client_id })); };
   }
 };
+
+function lines0(t) { return String(t || '').split('\n').filter(x => x.trim()); }
 
 /* ---------- LOG AKTIVITAS ---------- */
 Pages.log = async function () {

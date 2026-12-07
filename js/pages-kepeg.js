@@ -104,7 +104,7 @@ Pages.raporDetail = async function (pid) {
   const L = ['', 'Kurang', 'Cukup', 'Baik', 'Sangat baik'];
   const komp = [['absensi', 'Kehadiran & ketepatan', 'event_available'], ['sop', 'Kepatuhan SOP', 'task_alt'], ['dokumen', 'Kelengkapan dokumen', 'folder_open'], ['supervisi', 'Nilai supervisi', 'visibility']].filter(x => k[x[0]]);
   $('#view').innerHTML = pageHead('Rapor Kinerja · ' + esc(p.ranah), esc(p.nama), `${esc(p.jabatan || '')} · ${esc(r.tahun_ajaran)} Semester ${esc(r.semester)} ${rp ? badge(rp.status) : badge('Belum')}`,
-    `${hasRole(RAPOR_ADMIN) ? `<a class="btn btn-ghost" href="#/rapor">${ic('arrow_back')} Kembali</a>` : ''}${rp && rp.pdf_url ? `<a class="btn btn-navy" href="${esc(rp.pdf_url)}" target="_blank" rel="noopener">${ic('picture_as_pdf')} Unduh PDF</a>` : ''}`) +
+    `${hasRole(RAPOR_ADMIN) ? `<a class="btn btn-ghost" href="#/rapor">${ic('arrow_back')} Kembali</a>` : ''}${rp ? `<a class="btn btn-navy" href="#/cetak/rapor/${p.id}">${ic('print')} Cetak Kop Resmi</a>` : ''}${rp && rp.pdf_url ? `<a class="btn btn-outline" href="${esc(rp.pdf_url)}" target="_blank" rel="noopener">${ic('cloud_download')} Arsip PDF</a>` : ''}`) +
   `<div class="welcome mb"><div><span class="eyebrow">Nilai Akhir ${final ? '' : '(simulasi)'}</span><h2 id="na">${nil(final ? rp.nilai_akhir : r.simulasi.nilai)}</h2><p id="pd">${esc(final ? rp.predikat : predikatR(r.simulasi.nilai))}</p></div>
     <div class="acts small" style="color:#fff">Bobot: Penilaian ${W.penilaian}% · Kehadiran ${W.absensi}% · SOP ${W.sop}%${k.dokumen ? ' · Dokumen ' + W.dokumen + '%' : ''}${k.supervisi ? ' · Supervisi ' + W.supervisi + '%' : ''}</div></div>
   <div class="grid g4 mb">${komp.map(x => statCard(x[2], k[x[0]].skor === null ? '—' : nil(k[x[0]].skor), x[1] + ' (otomatis)', '', k[x[0]].skor !== null ? progress(k[x[0]].skor) : '<div class="small muted">Belum ada data</div>')).join('')}</div>
@@ -154,7 +154,7 @@ Pages.sk = async function (tab) {
     { key: 'pegawai_nama', label: 'Pegawai' }, { key: 'perihal', label: 'Perihal' },
     { key: 'tgl_mulai', label: 'Masa berlaku', value: x => x.tgl_mulai, render: x => `<span class="nowrap">${tgl(x.tgl_mulai)}${x.tgl_akhir ? ' – ' + tgl(x.tgl_akhir) : ''}</span>` },
     { key: 'status', label: 'Status', render: x => badge(x.status) + (x.pengusul_nama ? `<span class="sub">oleh ${esc(x.pengusul_nama)}</span>` : '') },
-    { key: 'a', label: '', noExport: true, render: x => `<span class="row nowrap" style="gap:4px">${x.pdf_url ? `<a class="btn btn-sm btn-ghost" href="${esc(x.pdf_url)}" target="_blank" rel="noopener">${ic('picture_as_pdf')}</a>` : ''}<a class="btn btn-sm btn-outline" href="#/sk/${x.id}">${hasRole('KY') && x.status === 'Diusulkan' ? 'Tinjau' : 'Buka'}</a></span>` }] });
+    { key: 'a', label: '', noExport: true, render: x => `<span class="row nowrap" style="gap:4px">${x.status === 'Disahkan' ? `<a class="btn btn-sm btn-ghost" href="#/cetak/sk/${x.id}" title="Cetak kop resmi">${ic('print')}</a>` : ''}<a class="btn btn-sm btn-outline" href="#/sk/${x.id}">${hasRole('KY') && x.status === 'Diusulkan' ? 'Tinjau' : 'Buka'}</a></span>` }] });
 };
 
 Pages.skBaru = async function (edit) {
@@ -201,8 +201,9 @@ Pages.skDetail = async function (id) {
   const acts = [];
   if (r.bisa_sahkan) acts.push(`<button class="btn btn-outline" id="b-kb">${ic('undo')} Kembalikan</button><button class="btn btn-gold" id="b-sh">${ic('verified')} Sahkan SK</button>`);
   if (r.bisa_ubah) acts.push(`<button class="btn btn-gold" id="b-ub">${ic('edit')} Perbaiki & Ajukan Ulang</button>`);
-  if (s.pdf_url) acts.push(`<a class="btn btn-navy" href="${esc(s.pdf_url)}" target="_blank" rel="noopener">${ic('picture_as_pdf')} SK (ber-TTD)</a>`);
-  if (s.pdf_basah_url && hasRole('KY', 'SDM', 'KS')) acts.push(`<a class="btn btn-outline" href="${esc(s.pdf_basah_url)}" target="_blank" rel="noopener">${ic('print')} Cetak untuk TTD basah</a>`);
+  acts.push(`<a class="btn btn-navy" href="#/cetak/sk/${id}">${ic('print')} ${s.status === 'Disahkan' ? 'Cetak Kop Resmi' : 'Pratinjau Kop'}</a>`);
+  if (s.pdf_url) acts.push(`<a class="btn btn-outline" href="${esc(s.pdf_url)}" target="_blank" rel="noopener" title="Arsip PDF di Google Drive">${ic('cloud_download')} Arsip PDF</a>`);
+  if (s.pdf_basah_url && hasRole('KY', 'SDM', 'KS')) acts.push(`<a class="btn btn-ghost" href="${esc(s.pdf_basah_url)}" target="_blank" rel="noopener">${ic('draw')} Arsip untuk TTD basah</a>`);
   if (hasRole('KY') && s.status === 'Disahkan') acts.push(`<button class="btn btn-danger" id="b-cb">${ic('block')} Cabut</button>`);
   const steps = [['Diusulkan', 'Kepala Sekolah', s.pengusul_nama, s.diusulkan_at], ['Disahkan', 'Ketua Yayasan', s.pengesah_nama, s.disahkan_at]];
   $('#view').innerHTML = pageHead('Surat Keputusan · ' + esc(s.template_nama), esc(s.nomor || 'Usulan SK'), `${badge(s.status)} ${esc(s.perihal)}`, `<a class="btn btn-ghost" href="#/sk">${ic('arrow_back')}</a>${acts.join('')}`) +

@@ -94,6 +94,7 @@ const ROUTES = [
   ['sk/baru', () => Pages.skBaru()],
   ['sk/:id', p => Pages.skDetail(p.id)],
   ['pengaturan', () => Pages.pengaturan()],
+  ['cetak/:jenis/:id', p => Pages.cetak(p.jenis, p.id), { bare: true }],
   ['log', () => Pages.log()]
 ];
 
@@ -117,7 +118,7 @@ async function route(opt = {}) {
   closeDrawer();
   if (!m) return notFound();
   if (!m.meta.pub && !S.user) { sessionStorage.setItem('nisms_after', path); return go('/login'); }
-  if (!m.meta.pub) { ensureShell(); markActive(path); if (!opt.silent) $('#view').innerHTML = skeleton(3); }
+  if (!m.meta.pub && !m.meta.bare) { ensureShell(); markActive(path); if (!opt.silent) $('#view').innerHTML = skeleton(3); }
   else S.shell = false;
   S.viewDirty = false;
   try { await m.fn(m.params); if (opt.silent) window.scrollTo(0, y); }
@@ -235,7 +236,7 @@ window.addEventListener('nisms:fresh', () => {
   _freshT = setTimeout(() => {
     const path = location.hash || '';
     const ae = document.activeElement;
-    if (S.viewDirty || $('.modal-bg') || /\/(baru|ubah)$|#\/(absen|perangkat|login)/.test(path) || (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName))) return;
+    if (S.viewDirty || $('.modal-bg') || /\/(baru|ubah)$|#\/(absen|perangkat|login|cetak)/.test(path) || (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName))) return;
     if (!$('#view')) return;
     route({ silent: true });
   }, 200);

@@ -1,0 +1,122 @@
+/* ==========================================================
+   CETAK DOKUMEN RESMI DENGAN KOP YAYASAN
+   SK · SOP · Rapor Kinerja · Laporan Supervisi
+   Kop A4 (assets/kop-a4.jpg) tampil di setiap halaman saat dicetak.
+   ========================================================== */
+const ORDINAL = ['KESATU', 'KEDUA', 'KETIGA', 'KEEMPAT', 'KELIMA', 'KEENAM', 'KETUJUH', 'KEDELAPAN', 'KESEMBILAN', 'KESEPULUH'];
+const BLN = BULAN;
+function tglID(s) { if (!s) return '-'; const p = String(s).substring(0, 10).split('-'); return Number(p[2]) + ' ' + BLN[Number(p[1]) - 1] + ' ' + p[0]; }
+function lines(t) { return String(t || '').split('\n').map(x => x.trim()).filter(Boolean); }
+function fill(t, f) { return String(t || '').replace(/\{\{(\w+)\}\}/g, (m, k) => f[k] !== undefined && f[k] !== null ? f[k] : m); }
+
+/** Blok tanda tangan: jabatan, stempel + ttd, nama */
+function ttdBlock({ atas = [], jabatan, nama, ttd, cap, kiri = false }) {
+  return `<div class="ttd-blk ${kiri ? 'kiri' : ''}">${atas.map(x => `<div>${x}</div>`).join('')}<div class="b">${esc(jabatan)}</div>
+    <div class="ttd-img">${cap ? `<img class="cap" src="${cap}" alt="">` : ''}${ttd ? `<img class="sig" src="${ttd}" alt="">` : ''}</div>
+    <div class="b u">${esc(nama || '……………………………')}</div></div>`;
+}
+
+Pages.cetak = async function (jenis, id) {
+  S.shell = false;
+  $('#app').innerHTML = `<div class="cetak-bar no-print"><div class="row"><button class="btn btn-on-navy btn-sm" onclick="history.back()">${ic('arrow_back')} Kembali</button><b id="ct-judul" class="hide-m">Dokumen</b></div>
+    <div class="row"><span class="small hide-m" style="opacity:.85">Gunakan Chrome · Ukuran kertas A4 · Margin: None · centang "Background graphics"</span><button class="btn btn-gold btn-sm" id="ct-print">${ic('print')} Cetak / Simpan PDF</button></div></div>
+    <div class="cetak-wrap"><div class="sheet"><img class="kop-fixed" src="assets/kop-a4.jpg" alt=""><div id="ct-body" style="padding:60mm 26mm">${skeleton(4)}</div></div></div>`;
+  $('#ct-print').onclick = () => window.print();
+  let r;
+  try { r = await RENDER[jenis](id); }
+  catch (e) { $('#ct-body').innerHTML = emptyState('error', 'Dokumen gagal dimuat', esc(e.message)); return; }
+  document.title = r.judul + ' — NISMS';
+  $('#ct-judul').textContent = r.judul;
+  $('.sheet').innerHTML = `<img class="kop-fixed" src="assets/kop-a4.jpg" alt="">${r.draf ? `<div class="draf-mark">${esc(r.draf)}</div>` : ''}
+    <table class="pg"><thead><tr><td></td></tr></thead><tbody><tr><td class="dok">${r.html}</td></tr></tbody><tfoot><tr><td></td></tr></tfoot></table>`;
+};
+
+const RENDER = {
+  /* ---------- SURAT KEPUTUSAN ---------- */
+  async sk(id) {
+    const r = await API.call('skGet', { id });
+    const s = r.item, p = r.pegawai, t = r.template, sah = s.status === 'Disahkan';
+    const aset = sah ? await API.call('dokAset', { ttd: [r.pengesah_id], stempel: ['YAYASAN'] }) : { ttd: {}, stempel: {} };
+    const d = s.data || {};
+    const f = { nomor: s.nomor || '……/SK/YNIF/……', perihal: s.perihal, nama: p.nama, niy: p.niy || '-', jabatan: d.jabatan || p.jabatan || '-', unit: s.unit_nama || '', kelas: d.kelas || '-',
+      tahun_ajaran: d.tahun_ajaran || S.periode.tahun_ajaran, keterangan: d.keterangan || '', tgl_mulai: s.tgl_mulai ? tglID(s.tgl_mulai) : tglID(todayISO()), tgl_akhir: s.tgl_akhir ? tglID(s.tgl_akhir) : 'ditetapkan kemudian',
+      kota: r.kota, tgl_sah: tglID((s.disahkan_at || todayISO()).substring(0, 10)), status_kepegawaian: p.status_kepegawaian || '' };
+    const L = x => lines(fill(x, f));
+    const P = esc(String(s.perihal).toUpperCase());
+    let h = `<div class="c b" style="font-size:13pt">KEPUTUSAN KETUA YAYASAN NUFAIS ISHLAHUL FIKRI</div><div class="c">Nomor: ${esc(f.nomor)}</div>
+      <div class="c b mt">TENTANG</div><div class="c b">${P}</div><div class="c b mt">KETUA YAYASAN NUFAIS ISHLAHUL FIKRI,</div>
+      <table class="kv3 mt"><tr><td>Menimbang</td><td>:</td><td><ol type="a">${L(t.menimbang).map(x => `<li>${esc(x)}</li>`).join('')}</ol></td></tr>
+      <tr><td>Mengingat</td><td>:</td><td><ol>${L(t.mengingat).map(x => `<li>${esc(x)}</li>`).join('')}</ol></td></tr></table>
+      <div class="c b mt">MEMUTUSKAN:</div>
+      <table class="kv3"><tr><td>Menetapkan</td><td>:</td><td class="b">KEPUTUSAN KETUA YAYASAN NUFAIS ISHLAHUL FIKRI TENTANG ${P}.</td></tr>
+      ${L(t.diktum).map((x, i) => `<tr><td>${ORDINAL[i] || 'KE-' + (i + 1)}</td><td>:</td><td>${esc(x)}${i === 0 ? `<table class="data"><tr><td>Nama</td><td>: <b>${esc(p.nama)}</b></td></tr><tr><td>NIY</td><td>: ${esc(f.niy)}</td></tr><tr><td>Jabatan</td><td>: ${esc(f.jabatan)}</td></tr><tr><td>Unit</td><td>: ${esc(f.unit)}</td></tr></table>` : ''}</td></tr>`).join('')}</table>`;
+    h += ttdBlock({ atas: [`Ditetapkan di : ${esc(f.kota || '……………')}`, `Pada tanggal : ${esc(sah ? f.tgl_sah : '……………………')}`], jabatan: 'Ketua Yayasan Nufais Ishlahul Fikri,', nama: s.pengesah_nama, ttd: aset.ttd[r.pengesah_id], cap: aset.stempel.YAYASAN });
+    const tb = L(t.tembusan);
+    if (tb.length) h += `<div class="tembusan"><b>Tembusan:</b><ol>${tb.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`;
+    return { judul: (s.nomor || 'Usulan SK') + ' — ' + p.nama, html: h, draf: sah ? '' : (s.status === 'Dicabut' ? 'DICABUT' : 'USULAN — BELUM DISAHKAN') };
+  },
+
+  /* ---------- SOP ---------- */
+  async sop(id) {
+    const r = await API.call('sopGet', { id });
+    const s = r.item, v = r.versi.find(x => x.id === s.versi_aktif_id) || r.versi[0], isi = (v && v.isi) || {};
+    const sah = v && v.status === 'Disahkan';
+    const aset = sah ? await API.call('dokAset', { ttd: [v.disahkan_oleh], stempel: [s.unit_id] }) : { ttd: {}, stempel: {} };
+    const FN = { harian: 'Harian', mingguan: 'Mingguan', bulanan: 'Bulanan', per_kegiatan: 'Per kegiatan' };
+    let h = `<table class="bord idt"><tr><td rowspan="5" class="c" style="width:32%"><b>${esc(s.unit_nama || '')}</b><br><span style="font-size:10pt">Yayasan Nufais Ishlahul Fikri</span></td><td style="width:27%">Nomor SOP</td><td>${esc(s.nomor || '-')}</td></tr>
+      <tr><td>Tanggal Pembuatan</td><td>${tglID(v.created_at)}</td></tr><tr><td>Versi / Revisi</td><td>${esc(v.no_versi)}${v.catatan_revisi ? ' — ' + esc(v.catatan_revisi) : ''}</td></tr>
+      <tr><td>Tanggal Efektif</td><td>${v.tgl_berlaku ? tglID(v.tgl_berlaku) : '-'}</td></tr><tr><td>Disahkan oleh</td><td>${esc(v.disahkan_nama || '-')}<br><span style="font-size:10pt">Kepala Sekolah</span></td></tr>
+      <tr><td colspan="3" class="c b" style="font-size:13pt;padding:8px">STANDAR OPERASIONAL PROSEDUR<br>${esc(String(s.judul).toUpperCase())}</td></tr></table>
+      <table class="kv3 mt"><tr><td>Bidang</td><td>:</td><td>${esc(s.bidang)}</td></tr><tr><td>Penanggung jawab</td><td>:</td><td>${esc(s.pj_nama)}</td></tr><tr><td>Pelaksana</td><td>:</td><td>${String(s.sasaran_roles || '').split(',').filter(Boolean).map(x => ROLE_NAMA[x] || x).join(', ')}</td></tr></table>`;
+    [['A. Tujuan', 'tujuan'], ['B. Ruang Lingkup', 'ruang_lingkup'], ['C. Definisi', 'definisi'], ['D. Pihak Terkait', 'pihak_terkait']].forEach(x => { if (isi[x[1]]) h += `<div class="sub-h">${x[0]}</div><p class="pre">${esc(isi[x[1]])}</p>`; });
+    h += `<div class="sub-h">E. Prosedur / Langkah-langkah</div><table class="bord"><thead><tr><th style="width:7%">No</th><th>Uraian Kegiatan</th><th style="width:20%">Pelaksana</th><th style="width:15%">Frekuensi</th><th style="width:11%">Bukti</th></tr></thead><tbody>
+      ${(isi.langkah || []).map((l, i) => `<tr><td class="c">${i + 1}</td><td>${esc(l.uraian)}</td><td>${esc(l.pelaksana || '-')}</td><td>${FN[l.frekuensi] || '-'}</td><td class="c">${l.wajib_bukti ? 'Wajib' : '-'}</td></tr>`).join('')}</tbody></table>`;
+    [['F. Indikator Keberhasilan', 'indikator'], ['G. Dokumen / Formulir Terkait', 'dokumen_terkait'], ['H. Referensi', 'referensi']].forEach(x => { if (isi[x[1]]) h += `<div class="sub-h">${x[0]}</div><p class="pre">${esc(isi[x[1]])}</p>`; });
+    h += ttdBlock({ atas: [sah ? `Ditetapkan tanggal ${tglID(v.tgl_sah)}` : '&nbsp;', 'Mengesahkan,'], jabatan: 'Kepala ' + (s.unit_nama || 'Sekolah'), nama: v.disahkan_nama, ttd: aset.ttd[v.disahkan_oleh], cap: aset.stempel[s.unit_id] });
+    return { judul: (s.nomor || 'SOP') + ' ' + s.judul, html: h, draf: sah ? '' : 'DRAF — BELUM DISAHKAN' };
+  },
+
+  /* ---------- RAPOR KINERJA ---------- */
+  async rapor(pid) {
+    const r = await API.call('raporGet', { pegawai_id: pid });
+    if (r.belum || !r.rapor) throw new Error('Rapor belum tersedia.');
+    const p = r.pegawai, rp = r.rapor, k = rp.status === 'Final' ? (r.komponen || {}) : r.komponen, W = r.simulasi.bobot, sk = rp.skor || {};
+    const aset = await API.call('dokAset', { ttd: [rp.penilai_id], stempel: [p.unit_id] });
+    const LB = ['', 'Kurang', 'Cukup', 'Baik', 'Sangat Baik'];
+    const pen = await API.call('pegawaiList', { unit_id: p.unit_id }).then(x => (x.items.find(y => y.id === rp.penilai_id) || {}).nama).catch(() => '');
+    let h = `<div class="c b" style="font-size:14pt">RAPOR KINERJA PEGAWAI</div><div class="c">Tahun Ajaran ${esc(r.tahun_ajaran)} · Semester ${esc(r.semester)}</div>
+      <table class="kv3 mt"><tr><td>Nama</td><td>:</td><td class="b">${esc(p.nama)}</td></tr><tr><td>Jabatan</td><td>:</td><td>${esc(p.jabatan || '-')}</td></tr><tr><td>Ranah</td><td>:</td><td>${esc(p.ranah)}</td></tr><tr><td>Unit</td><td>:</td><td>${esc(unitName(p.unit_id))}</td></tr></table>
+      <div class="sub-h">A. Penilaian Kepala Sekolah</div><table class="bord"><thead><tr><th style="width:6%">No</th><th style="width:22%">Aspek</th><th>Uraian</th><th style="width:20%">Nilai</th></tr></thead><tbody>
+      ${r.indikator.map((i, n) => `<tr><td class="c">${n + 1}</td><td>${esc(i.aspek)}</td><td>${esc(i.uraian)}</td><td>${sk[i.id] ? sk[i.id] + ' – ' + LB[sk[i.id]] : '-'}</td></tr>`).join('')}
+      <tr><td colspan="3" class="b">Nilai Penilaian</td><td class="b">${nil(rp.nilai_penilaian)}</td></tr></tbody></table>
+      <div class="sub-h">B. Komponen Otomatis</div><table class="bord"><thead><tr><th>Komponen</th><th style="width:18%">Skor</th><th style="width:14%">Bobot</th></tr></thead><tbody>
+      ${[['Kehadiran & ketepatan waktu', 'absensi'], ['Kepatuhan SOP', 'sop'], ['Kelengkapan dokumen pembelajaran', 'dokumen'], ['Nilai supervisi', 'supervisi']].filter(c => k[c[1]]).map(c => `<tr><td>${c[0]}</td><td>${k[c[1]].skor === null ? 'Belum ada data' : nil(k[c[1]].skor)}</td><td>${W[c[1]]}%</td></tr>`).join('')}
+      <tr><td class="b">Penilaian Kepala Sekolah</td><td>${nil(rp.nilai_penilaian)}</td><td>${W.penilaian}%</td></tr></tbody></table>
+      <table class="bord mt"><tr><th style="width:50%">NILAI AKHIR</th><th>PREDIKAT</th></tr><tr><td class="c b" style="font-size:18pt">${nil(rp.nilai_akhir)}</td><td class="c b" style="font-size:15pt">${esc(rp.predikat || '-')}</td></tr></table>
+      ${rp.catatan_ks ? `<div class="sub-h">Catatan Kepala Sekolah</div><p class="pre">${esc(rp.catatan_ks)}</p>` : ''}${rp.catatan_sdm ? `<div class="sub-h">Catatan SDM Yayasan</div><p class="pre">${esc(rp.catatan_sdm)}</p>` : ''}`;
+    h += ttdBlock({ atas: [`${esc(CFG_KOTA())}, ${tglID((rp.updated_at || rp.created_at || todayISO()).substring(0, 10))}`, 'Penilai,'], jabatan: 'Kepala ' + unitName(p.unit_id), nama: pen, ttd: aset.ttd[rp.penilai_id], cap: aset.stempel[p.unit_id] });
+    return { judul: 'Rapor Kinerja ' + p.nama, html: h, draf: rp.status === 'Final' ? '' : 'DRAF' };
+  },
+
+  /* ---------- LAPORAN SUPERVISI ---------- */
+  async supervisi(id) {
+    const r = await API.call('supGet', { id });
+    const j = r.item, hs = r.hasil;
+    if (!hs) throw new Error('Penilaian supervisi belum tersedia.');
+    const aset = await API.call('dokAset', { ttd: [j.penilai_id], stempel: [j.unit_id] });
+    const LB = ['', 'Belum Tampak', 'Mulai Tampak', 'Baik', 'Sangat Baik'], sk = (hs.skor && hs.skor.skor) || {}, m = hs.muhasabah;
+    let h = `<div class="c b" style="font-size:14pt">LAPORAN SUPERVISI GURU</div><div class="c i">Supervisi sebagai Amanah, Bukan Sekadar Penilaian</div>
+      <table class="kv3 mt"><tr><td>Nama Guru</td><td>:</td><td class="b">${esc(j.guru_nama)}</td></tr><tr><td>Hari, tanggal</td><td>:</td><td>${tglID(j.tanggal)} ${esc(j.jam || '')}</td></tr><tr><td>Kelas</td><td>:</td><td>${esc(j.kelas || '-')}</td></tr><tr><td>Tahap</td><td>:</td><td>${esc(j.tahap || '')} — ${esc(j.tahun_ajaran)} ${esc(j.semester)}</td></tr><tr><td>Penilai</td><td>:</td><td>${esc(j.penilai_nama)}</td></tr></table>
+      <table class="bord mt"><tr><th>Nilai Teknis</th><th>Nilai Adab &amp; Keteladanan</th><th>Nilai Akhir</th><th>Predikat</th></tr><tr class="c"><td>${nil(hs.nilai_teknis)}</td><td>${nil(hs.nilai_adab)}</td><td class="b">${nil(hs.nilai_akhir)}</td><td class="b">${esc(hs.predikat)}</td></tr></table>
+      <p class="pre narasi">${esc(hs.narasi)}</p>
+      <div class="sub-h">Rincian Penilaian</div><table class="bord"><thead><tr><th style="width:24%">Bidang</th><th>Indikator</th><th style="width:10%">Jenis</th><th style="width:18%">Skor</th></tr></thead><tbody>
+      ${r.indikator.map(i => `<tr><td>${esc(i.nama_bidang)}</td><td>${esc(i.uraian)}</td><td>${i.jenis === 'adab' ? 'Adab' : 'Teknis'}</td><td>${sk[i.id] ? sk[i.id] + ' – ' + LB[sk[i.id]] : '-'}</td></tr>`).join('')}</tbody></table>
+      ${hs.catatan_penilai ? `<div class="sub-h">Catatan Penilai</div><p class="pre">${esc(hs.catatan_penilai)}</p>` : ''}
+      ${m ? `<div class="sub-h">Muhasabah Guru</div><table class="bord"><tr><td style="width:28%">Refleksi</td><td>${esc(m.refleksi)}</td></tr><tr><td>Yang disyukuri</td><td>${esc(m.syukur || '-')}</td></tr><tr><td>Yang perlu diperbaiki</td><td>${esc(m.perbaikan || '-')}</td></tr><tr><td>Komitmen</td><td>${esc(m.komitmen || '-')}</td></tr></table>` : ''}
+      ${hs.rtl_teknis || hs.rtl_ruhiyah ? `<div class="sub-h">Rencana Tindak Lanjut</div><table class="bord"><tr><th>Perbaikan Teknis</th><th>Perbaikan Ruhiyah</th></tr><tr><td class="pre">${esc(hs.rtl_teknis || '-')}</td><td class="pre">${esc(hs.rtl_ruhiyah || '-')}</td></tr></table><p>Target: ${esc(hs.rtl_target || '-')}</p>` : ''}
+      ${hs.verif_at ? `<p><b>Verifikasi Yayasan:</b> ${esc(hs.verif_nama)} (${tglID(hs.verif_at)}) — ${esc(hs.verif_catatan || '')}</p>` : ''}`;
+    h += ttdBlock({ atas: [`${esc(CFG_KOTA())}, ${tglID((hs.dinilai_at || todayISO()).substring(0, 10))}`, 'Penilai,'], jabatan: 'Kepala ' + (j.unit_nama || 'Sekolah'), nama: j.penilai_nama, ttd: aset.ttd[j.penilai_id], cap: aset.stempel[j.unit_id] });
+    return { judul: 'Supervisi ' + j.guru_nama + ' ' + tglID(j.tanggal), html: h };
+  }
+};
+function CFG_KOTA() { return (S.periode && S.periode.kota) || ''; }

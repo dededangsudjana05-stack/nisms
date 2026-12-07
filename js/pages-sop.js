@@ -117,8 +117,8 @@ Pages.sopDetail = async function (id, showDraft) {
   if (draf && ['Draf', 'Revisi'].includes(draf.status) && r.bisa_ubah) acts.push(`<a class="btn btn-outline" href="#/sop/${id}/ubah">${ic('edit')} Lanjutkan Draf</a>`, `<button class="btn btn-gold" id="b-ajukan">${ic('send')} Ajukan ke Kepsek</button>`);
   if (draf && draf.status === 'Diajukan' && r.bisa_sahkan) acts.push(`<button class="btn btn-outline" id="b-kembali">${ic('undo')} Kembalikan</button>`, `<button class="btn btn-gold" id="b-sahkan">${ic('verified')} Sahkan SOP</button>`);
   if (aktif && !draf && r.bisa_ubah && s.status === 'Disahkan') acts.push(`<button class="btn btn-outline" id="b-revisi">${ic('history_edu')} Buat Revisi</button>`);
-  if (tampil && tampil.pdf_url) acts.push(`<a class="btn btn-navy" href="${esc(tampil.pdf_url)}" target="_blank" rel="noopener">${ic('picture_as_pdf')} PDF</a>`);
-  acts.push(`<button class="btn btn-ghost btn-icon" onclick="window.print()" title="Cetak">${ic('print')}</button>`);
+  acts.push(`<a class="btn btn-navy" href="#/cetak/sop/${id}">${ic('print')} ${aktif ? 'Cetak Kop Resmi' : 'Pratinjau Kop'}</a>`);
+  if (tampil && tampil.pdf_url) acts.push(`<a class="btn btn-ghost btn-icon" href="${esc(tampil.pdf_url)}" target="_blank" rel="noopener" title="Arsip PDF di Drive">${ic('cloud_download')}</a>`);
   const isi = (tampil && tampil.isi) || {};
   $('#view').innerHTML = pageHead('Mutu & SOP · ' + esc(s.bidang), esc(s.judul), `${badge(s.status)} ${esc(s.nomor || 'Belum bernomor')} · ${esc(s.unit_nama || '')}`, acts.join('')) +
   (draf && draf.status === 'Revisi' && draf.catatan_pengesah ? `<div class="card card-pad mb" style="border-left:4px solid var(--gold)"><b>${ic('feedback', 'fill')} Catatan Kepala Sekolah:</b> ${esc(draf.catatan_pengesah)}</div>` : '') +
