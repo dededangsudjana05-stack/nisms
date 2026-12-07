@@ -11,8 +11,8 @@ window.NISMS_CONFIG = {
 
   // 3) Identitas yang tampil di halaman depan
   YAYASAN: 'Yayasan Nufais Ishlahul Fikri',
-  TAGLINE: 'Berilmu • Berakhlak • Berprestasi',
-  ALAMAT: 'Jl. Pendidikan No. 123, Indonesia',
+  TAGLINE: 'Excellence in Quran, Education and Piety',
+  ALAMAT: 'Bogor Nirwana Residence, Jl. Raya Cibeureum RT.02/RW.04 Mulyaharja, Bogor Selatan',
   TELEPON: '0821-1827-1266',
   WHATSAPP: '6282118271266',
   EMAIL: 'info@nufaisishlahulfikri.or.id',

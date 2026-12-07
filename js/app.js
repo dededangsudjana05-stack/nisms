@@ -276,12 +276,12 @@ Pages.landing = function () {
   const mods = [['badge', 'Profil Pegawai', 'Setiap pegawai punya profil, riwayat SK, rapor & supervisi.'], ['groups', 'Rombel Kelas', 'Wali kelas menyusun daftar murid kelasnya sendiri.'], ['auto_awesome', 'SOP Builder + AI', 'Draf SOP otomatis, revisi berversi, arsip PDF.'], ['task_alt', 'Checklist & Bukti', 'Guru mencentang pelaksanaan SOP dan mengunggah bukti.'],
     ['folder_open', 'Dokumen Pembelajaran', 'Unggah prota, promes, modul ajar — pantau kelengkapannya.'], ['monitoring', 'Monitoring & Evaluasi', 'Persentase kepatuhan SOP dan tindak lanjut temuan.'], ['event_available', 'Rekap Kehadiran', 'Untuk keuangan, Kepsek, dan SDM Yayasan.'], ['notifications_active', 'Notifikasi Otomatis', 'Email & pemberitahuan di aplikasi.']];
   $('#app').innerHTML = publicHeader('') + `
-  <section class="hero"><div class="pattern"></div><div class="wrap">
+  <section class="hero"><div class="wrap">
     <div><span class="eyebrow on-dark">Selamat Datang di NISMS</span>
       <h1>Sistem Manajemen Terpadu<span class="gold">Pendidikan Nufais</span></h1>
       <p class="lead">Satu pusat kendali untuk kebijakan & SOP, supervisi, absensi, rapor kinerja, dan surat keputusan di seluruh unit ${esc(CFG.YAYASAN)}.</p>
       <div class="ctas"><a class="btn btn-gold btn-lg" href="#/login">Masuk dengan Gmail ${ic('arrow_forward')}</a><a class="btn btn-on-navy btn-lg" href="#/absen">${ic('face')} Absen Sekarang</a></div></div>
-    <div class="hero-visual"><div class="disc"><img src="assets/logo-mark.png" alt=""></div>
+    <div class="hero-visual" aria-hidden="true"><div class="rays"></div><div class="ring"></div><div class="disc"><img src="assets/logo-mark.png" alt=""></div>
       <div class="float f1"><span class="ic">${ic('verified', 'fill')}</span><span><b>Amanah</b>Supervisi bermakna</span></div>
       <div class="float f2"><span class="ic">${ic('location_on', 'fill')}</span><span><b>Tepat Lokasi</b>Absen di area sekolah</span></div></div>
   </div></section>
