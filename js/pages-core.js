@@ -17,7 +17,7 @@ Pages.dashboard = async function () {
     const a = p.absen;
     const absenTxt = a.masuk ? a.masuk.substring(11, 16) + (a.pulang ? ' – ' + a.pulang.substring(11, 16) : '') : 'Belum';
     h += `<div class="grid g4 mt">
-      ${statCard('login', absenTxt, 'Absen hari ini ' + (a.masuk_status ? badge(a.masuk_status) : ''), a.masuk ? 'green' : 'red')}
+      ${statCard('login', absenTxt, 'Absen hari ini ' + (a.masuk_status ? badge(a.masuk_status) : ''), a.masuk ? 'green' : 'red', `<div class="small muted">${a.libur ? 'Jadwal: libur' : 'Jadwal ' + esc(a.jam_masuk) + '–' + esc(a.jam_pulang)}</div>`)}
       ${statCard('task_alt', `${p.sop.selesai}/${p.sop.wajib}`, 'Langkah SOP terlaksana', 'gold', p.sop.wajib ? progress(p.sop.selesai / p.sop.wajib * 100) : '')}
       ${statCard('event_available', pct(p.rekap_bulan.persen_hadir), 'Kehadiran bulan ini', '', `<div class="small muted">${p.rekap_bulan.terlambat} kali terlambat</div>`)}
       ${p.dokumen ? statCard('folder_open', pct(p.dokumen.persen), 'Dokumen disetujui', '', `<div class="small muted">${p.dokumen.belum} belum/revisi</div>`) : statCard('workspace_premium', p.sk_aktif, 'SK aktif milik Anda')}
@@ -238,7 +238,7 @@ Pages.rombelDetail = async function (id) {
 
 /* ---------- PENGATURAN (SDM Yayasan) ---------- */
 Pages.pengaturan = async function (tab = 'umum') {
-  const tabs = [['umum', 'Umum & Periode'], ['unit', 'Unit Sekolah'], ['rapor', 'Indikator Rapor'], ['dok', 'Jenis Dokumen'], ['sk', 'Template SK'], ['integrasi', 'Integrasi AI & Login']];
+  const tabs = [['umum', 'Umum & Periode'], ['unit', 'Unit Sekolah'], ['jadwal', 'Jadwal Kerja'], ['rapor', 'Indikator Rapor'], ['dok', 'Jenis Dokumen'], ['sk', 'Template SK'], ['integrasi', 'Integrasi AI & Login']];
   $('#view').innerHTML = pageHead('Sistem', 'Pengaturan', 'Hanya dapat diubah oleh SDM Yayasan') + `<div class="tabs">${tabs.map(t => `<button class="tab ${t[0] === tab ? 'active' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('')}</div><div id="tab-body">${skeleton(2)}</div>`;
   $$('.tab').forEach(b => b.onclick = () => Pages.pengaturan(b.dataset.t));
   const body = $('#tab-body');
@@ -266,7 +266,7 @@ Pages.pengaturan = async function (tab = 'umum') {
         ${field('Latitude', `<input type="text" name="lat" value="${esc(x.lat)}">`)}${field('Longitude', `<input type="text" name="lng" value="${esc(x.lng)}">`)}
         ${field('Radius absen (meter)', `<input type="number" name="radius_m" value="${esc(x.radius_m || 100)}">`)}
         <div class="full"><button type="button" class="btn btn-sm btn-outline" id="geo-me">${ic('my_location')} Isi dengan lokasi saya sekarang</button> <span class="small muted">Lakukan saat Anda berdiri di halaman sekolah.</span></div>
-        ${field('Jam masuk', `<input type="time" name="jam_masuk" value="${esc(x.jam_masuk || '07:00')}">`)}${field('Jam pulang', `<input type="time" name="jam_pulang" value="${esc(x.jam_pulang || '14:00')}">`)}
+        ${field('Jam masuk bawaan', `<input type="time" name="jam_masuk" value="${esc(x.jam_masuk || '07:00')}">`, 'Jadwal per kelompok diatur di tab Jadwal Kerja')}${field('Jam pulang bawaan', `<input type="time" name="jam_pulang" value="${esc(x.jam_pulang || '14:00')}">`)}
         ${field('Toleransi terlambat (menit)', `<input type="number" name="toleransi_menit" value="${esc(x.toleransi_menit || 10)}">`)}
         ${field('Hari kerja', `<div class="chips-select">${['Senin', 'Selasa', 'Rabu', 'Kamis', "Jum'at", 'Sabtu', 'Ahad'].map((h, i) => `<label><input type="checkbox" name="hk" data-multi value="${i + 1}" ${String(x.hari_kerja || '1,2,3,4,5').split(',').includes(String(i + 1)) ? 'checked' : ''}>${h}</label>`).join('')}</div>`, '', 'full')}
         ${field('Status', `<select name="aktif">${opt([{ id: 'Y', nama: 'Aktif' }, { id: 'N', nama: 'Nonaktif' }], x.aktif || 'Y')}</select>`)}</form>`,
@@ -276,6 +276,36 @@ Pages.pengaturan = async function (tab = 'umum') {
     };
     $('#u-add').onclick = () => form({});
     $('#u-tbl').addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (b) form(r.items.find(x => x.id === b.dataset.u)); });
+  }
+  if (tab === 'jadwal') {
+    const uid = Pages._jadwalUnit || (unitParam() !== 'ALL' ? unitParam() : (S.units[0] || {}).id);
+    const r = await API.call('jadwalList', { unit_id: uid }, { fresh: true });
+    const items = r.items;
+    const ICON = { Guru: 'school', TU: 'badge', Keuangan: 'payments', Kebersihan: 'cleaning_services', Keamanan: 'shield_person' };
+    body.innerHTML = `<div class="card card-pad mb"><div class="row between"><div><b>Jadwal masuk & pulang per kelompok pegawai</b><div class="small muted">Menentukan status Terlambat, Pulang Awal, dan hari kerja di rekap kehadiran & rapor. Kelompok mengikuti isian <b>Ranah</b> di Data Pegawai.</div></div>
+      ${S.units.length > 1 ? `<select id="jw-u" style="width:auto">${opt(S.units, uid)}</select>` : ''}</div></div>
+      <div class="grid g2" id="jw">${r.ranah.map(rn => `<div class="card"><div class="card-head"><h3>${ic(ICON[rn] || 'group', 'fill')} ${esc(rn)}</h3><span class="small muted" data-sum="${rn}"></span></div><div class="card-body" style="padding-top:6px;padding-bottom:6px">
+        ${items.map((x, i) => x.ranah === rn ? `<div class="row" style="padding:6px 0;border-bottom:1px dashed var(--outline-variant);flex-wrap:nowrap" data-i="${i}">
+          <b style="width:62px;font-size:13px">${esc(x.nama_hari)}</b>
+          <input type="time" data-k="jam_masuk" value="${esc(x.jam_masuk)}" ${x.libur === 'Y' ? 'disabled' : ''} style="width:auto;padding:6px 8px">
+          <span class="muted">–</span>
+          <input type="time" data-k="jam_pulang" value="${esc(x.jam_pulang)}" ${x.libur === 'Y' ? 'disabled' : ''} style="width:auto;padding:6px 8px">
+          <label class="check" style="margin-left:auto"><input type="checkbox" data-k="libur" ${x.libur === 'Y' ? 'checked' : ''}> Libur</label></div>` : '').join('')}
+      </div></div>`).join('')}</div>
+      <div class="row mt"><button class="btn btn-gold" id="jw-ok">${ic('save')} Simpan Jadwal Kerja</button><span class="small muted">Contoh: centang/hilangkan "Libur" pada hari Ahad untuk TU bila suatu saat bekerja sampai Ahad.</span></div>`;
+    const sum = () => r.ranah.forEach(rn => { const n = items.filter(x => x.ranah === rn && x.libur !== 'Y').length; $(`[data-sum="${rn}"]`).textContent = n + ' hari kerja'; });
+    sum();
+    $('#jw').addEventListener('change', e => {
+      const row = e.target.closest('[data-i]'); if (!row) return; const it = items[row.dataset.i], k = e.target.dataset.k;
+      if (k === 'libur') {
+        it.libur = e.target.checked ? 'Y' : 'N';
+        $$('input[type=time]', row).forEach(t => t.disabled = e.target.checked);
+        if (!e.target.checked && !it.jam_masuk) { it.jam_masuk = '07:00'; it.jam_pulang = '14:00'; $('[data-k=jam_masuk]', row).value = '07:00'; $('[data-k=jam_pulang]', row).value = '14:00'; }
+        sum();
+      } else it[k] = e.target.value;
+    });
+    const us = $('#jw-u'); if (us) us.onchange = () => { Pages._jadwalUnit = us.value; Pages.pengaturan('jadwal'); };
+    $('#jw-ok').onclick = async e => { if (await run(e.target, () => API.call('jadwalSave', { unit_id: uid, items }))) Pages.pengaturan('jadwal'); };
   }
   if (tab === 'rapor') {
     const r = await API.call('raporIndikator', { semua: true });

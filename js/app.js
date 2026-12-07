@@ -109,16 +109,18 @@ function matchRoute(path) {
   return null;
 }
 
-async function route() {
+async function route(opt = {}) {
   const path = (location.hash || '#/').replace(/^#/, '').split('?')[0];
   const m = matchRoute(path);
-  window.scrollTo(0, 0);
+  const y = window.scrollY;
+  if (!opt.silent) window.scrollTo(0, 0);
   closeDrawer();
   if (!m) return notFound();
   if (!m.meta.pub && !S.user) { sessionStorage.setItem('nisms_after', path); return go('/login'); }
-  if (!m.meta.pub) { ensureShell(); markActive(path); $('#view').innerHTML = skeleton(3); }
+  if (!m.meta.pub) { ensureShell(); markActive(path); if (!opt.silent) $('#view').innerHTML = skeleton(3); }
   else S.shell = false;
-  try { await m.fn(m.params); }
+  S.viewDirty = false;
+  try { await m.fn(m.params); if (opt.silent) window.scrollTo(0, y); }
   catch (e) { console.error(e); const v = $('#view') || $('#app'); v.innerHTML = `<div class="card card-pad">${emptyState('error', 'Halaman gagal dimuat', esc(e.message), `<button class="btn btn-gold" onclick="route()">${ic('refresh')} Coba lagi</button>`)}</div>`; }
 }
 function notFound() { ensureShell(); $('#view').innerHTML = `<div class="card card-pad">${emptyState('explore_off', 'Halaman tidak ditemukan', '', `<a class="btn btn-gold" href="#/beranda">Kembali ke Beranda</a>`)}</div>`; }
@@ -163,11 +165,13 @@ function ensureShell() {
     <a href="#" id="bn-menu">${ic('menu')}Menu</a>
   </nav>`;
   if (matchMedia('(max-width:900px)').matches) $('#menu-btn').style.display = '';
+  $('#view').addEventListener('input', () => { S.viewDirty = true; });
+  $('#view').addEventListener('change', () => { S.viewDirty = true; });
   $('#theme-btn').onclick = toggleTheme;
   $('#menu-btn').onclick = openDrawer;
   $('#bn-menu').onclick = e => { e.preventDefault(); openDrawer(); };
   $('#user-btn').onclick = e => { e.stopPropagation(); userMenu(); };
-  const us = $('#unit-sel'); if (us) us.onchange = () => { S.unit = us.value; localStorage.setItem('nisms_unit', S.unit); route(); };
+  const us = $('#unit-sel'); if (us) us.onchange = () => { S.unit = us.value; localStorage.setItem('nisms_unit', S.unit); route(); prefetchCommon(); };
   tickClock();
 }
 function renderNav() {
@@ -210,7 +214,7 @@ function tickClock() {
 
 /* ---------- Sesi ---------- */
 async function loadMe() {
-  const r = await API.call('authMe', {}, { noAuthRedirect: true });
+  const r = await API.call('authMe', {}, { noAuthRedirect: true, fresh: true });
   S.user = r.user; S.units = r.units; S.periode = r.periode; S.unread = r.unread; S.deviceRegistered = r.device_registered;
   if (!S.unit || (S.unit !== 'ALL' && !S.units.find(u => u.id === S.unit))) S.unit = (isYayasan() && S.units.length > 1) ? 'ALL' : S.user.unit_id;
   if (S.unit === 'ALL' && !isYayasan()) S.unit = S.user.unit_id;
@@ -219,9 +223,27 @@ function saveSession(r) {
   S.token = r.token; localStorage.setItem('nisms_token', r.token);
 }
 function logout() {
+  API.clearCache();
   localStorage.removeItem('nisms_token'); localStorage.removeItem('nisms_unit');
   Object.assign(S, { token: '', user: null, units: [], unit: '', shell: false });
   go('/'); route();
+}
+/* Data terbaru tiba dari latar belakang → perbarui halaman bila aman (tidak sedang mengisi form) */
+let _freshT;
+window.addEventListener('nisms:fresh', () => {
+  clearTimeout(_freshT);
+  _freshT = setTimeout(() => {
+    const path = location.hash || '';
+    const ae = document.activeElement;
+    if (S.viewDirty || $('.modal-bg') || /\/(baru|ubah)$|#\/(absen|perangkat|login)/.test(path) || (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName))) return;
+    if (!$('#view')) return;
+    route({ silent: true });
+  }, 200);
+});
+function prefetchCommon() {
+  if (!S.user) return;
+  const u = unitParam();
+  API.prefetch([['dashboard', { unit_id: u }], ['notifList', {}], ['sopTasks', { tanggal: todayISO() }], ['sopList', { unit_id: u }], ['supJadwalList', { unit_id: u }], ['skList', { unit_id: u, pegawai_id: hasRole('KY', 'SDM', 'PY', 'KS') ? '' : S.user.id }]]);
 }
 window.addEventListener('nisms:logout', e => { if (S.user) { toast(e.detail || 'Sesi berakhir.', 'error'); S.user = null; S.shell = false; go('/login'); } });
 
@@ -340,6 +362,7 @@ Pages.login = async function () {
     saveSession(r);
     try { await loadMe(); } catch (e) { return toast(e.message, 'error'); }
     toast('Assalamu\'alaikum, ' + S.user.nama + '!', 'success');
+    prefetchCommon();
     const after = sessionStorage.getItem('nisms_after'); sessionStorage.removeItem('nisms_after');
     S.shell = false;
     go(after && after !== '/login' ? after : '/beranda');
@@ -354,5 +377,6 @@ async function boot() {
     try { await loadMe(); } catch (e) { if (e.code === 'AUTH') { localStorage.removeItem('nisms_token'); S.token = ''; } else toast(e.message, 'error'); }
   }
   route();
+  setTimeout(prefetchCommon, 1500);
 }
 document.addEventListener('DOMContentLoaded', boot);

@@ -101,10 +101,10 @@ Pages.absen = async function () {
   const U = info.unit;
   const masuk = info.hari_ini.find(x => x.jenis === 'Masuk'), pulang = info.hari_ini.find(x => x.jenis !== 'Masuk');
   body.innerHTML = clockHtmlF() + `
-    <div class="card card-pad mb row" style="gap:12px">${avatar(info)}<div style="flex:1;min-width:0"><div class="small muted">Assalamu'alaikum,</div><b style="font:700 17px var(--f-display);color:var(--heading)">${esc(info.nama)}</b><div class="small muted">${esc(info.jabatan || '')} · ${esc(U.nama)}</div></div>${info.hari_kerja ? '' : '<span class="badge b-gold">Hari libur</span>'}</div>
+    <div class="card card-pad mb row" style="gap:12px">${avatar(info)}<div style="flex:1;min-width:0"><div class="small muted">Assalamu'alaikum,</div><b style="font:700 17px var(--f-display);color:var(--heading)">${esc(info.nama)}</b><div class="small muted">${esc(info.jabatan || '')} · ${esc(U.nama)}</div><div class="small" style="margin-top:2px">${ic('schedule')} ${info.hari_kerja ? 'Jadwal hari ini ' + esc(U.jam_masuk) + '–' + esc(U.jam_pulang) : 'Hari ini jadwal libur'}</div></div>${info.hari_kerja ? '' : '<span class="badge b-gold">Hari libur</span>'}</div>
     <div class="cam" id="cam"><video id="vid" autoplay playsinline muted></video><div class="ring" id="ring"></div><div class="placeholder" id="ph">${ic('photo_camera')}<b>Menyiapkan kamera & pengenal wajah…</b><span class="small">Izinkan akses kamera bila diminta</span></div><div class="status" id="fst"><span class="spin"></span> Memuat…</div></div>
     <div class="card geo mt" id="geo"><span class="ic">${ic('location_searching')}</span><div style="flex:1"><b id="geo-t">Mencari lokasi…</b><div class="small muted" id="geo-s">Izinkan akses lokasi. Absen hanya sah di area ${esc(U.nama)} (radius ${U.radius_m} m).</div></div></div>
-    <div class="today mt"><div class="box"><div class="k">${ic('login')} Masuk · jadwal ${esc(U.jam_masuk)}</div><div class="v tabnum">${masuk ? masuk.waktu.substring(11, 16) : '--:--'}</div>${masuk ? badge(masuk.status) : ''}</div><div class="box"><div class="k">${ic('logout')} Pulang · jadwal ${esc(U.jam_pulang)}</div><div class="v tabnum">${pulang ? pulang.waktu.substring(11, 16) : '--:--'}</div>${pulang ? badge(pulang.status) : ''}</div></div>
+    <div class="today mt"><div class="box"><div class="k">${ic('login')} Masuk${info.hari_kerja ? ' · jadwal ' + esc(U.jam_masuk) : ''}</div><div class="v tabnum">${masuk ? masuk.waktu.substring(11, 16) : '--:--'}</div>${masuk ? badge(masuk.status) : ''}</div><div class="box"><div class="k">${ic('logout')} Pulang${info.hari_kerja ? ' · jadwal ' + esc(U.jam_pulang) : ''}</div><div class="v tabnum">${pulang ? pulang.waktu.substring(11, 16) : '--:--'}</div>${pulang ? badge(pulang.status) : ''}</div></div>
     ${masuk && pulang ? `<div class="card card-pad mt center"><b>${ic('task_alt', 'fill')} Absensi hari ini sudah lengkap.</b><div class="small muted">Jazakallahu khairan atas amanah hari ini.</div></div>` :
       `<div class="absen-btns"><button class="btn btn-gold" id="b-in" ${masuk ? 'disabled' : ''}>${ic('login')} Absen Masuk</button><button class="btn btn-navy" id="b-out" ${!masuk || pulang ? 'disabled' : ''}>${ic('logout')} Absen Pulang</button></div>`}
     <p class="small muted center mt">Foto dan lokasi hanya dipakai sebagai bukti kehadiran.</p>`;
@@ -139,8 +139,8 @@ Pages.absen = async function () {
     if (!coords) return toast('Lokasi belum terbaca. Aktifkan GPS/lokasi lalu tunggu sebentar.', 'error');
     let alasan = '';
     const nowMin = (() => { const d = new Date(Date.now() + offset); const j = new Date(d.getTime() + (d.getTimezoneOffset() + 420) * 60000); return j.getHours() * 60 + j.getMinutes(); })();
-    const [ph, pm] = U.jam_pulang.split(':').map(Number);
-    if (jenis === 'Pulang' && nowMin < ph * 60 + pm) {
+    const [ph, pm] = String(U.jam_pulang).split(':').map(Number);
+    if (jenis === 'Pulang' && info.hari_kerja && nowMin < ph * 60 + pm) {
       alasan = await confirmBox(`Saat ini belum pukul ${esc(U.jam_pulang)}. Pulang lebih awal wajib <b>sudah izin Kepala Sekolah</b> dan menuliskan alasannya.`, { input: 'Alasan pulang lebih awal', ok: 'Kirim absen pulang' });
       if (alasan === null) return; if (alasan.length < 5) return toast('Alasan minimal 5 karakter.', 'error');
     }
