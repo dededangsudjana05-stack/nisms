@@ -376,7 +376,7 @@ Pages.pengaturan = async function (tab = 'umum') {
   }
   if (tab === 'integrasi') {
     const r = await API.call('settingsGet');
-    const model = (r.items.find(x => x.key === 'GEMINI_MODEL') || {}).value || 'gemini-2.5-flash';
+    const model = (r.items.find(x => x.key === 'GEMINI_MODEL') || {}).value || 'gemini-flash-latest';
     body.innerHTML = `<div class="grid g2"><div class="card card-pad"><h3>${ic('auto_awesome', 'fill')} AI Penyusun SOP (Gemini)</h3><p class="muted mt">Dapatkan kunci gratis di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Kunci disimpan aman di server, tidak pernah dikirim ke browser.</p>
       <form class="form mt" id="ai">${field('Gemini API Key', `<input type="password" name="gemini_key" placeholder="${r.gemini_key_set ? '•••••••• (sudah tersimpan — isi untuk mengganti)' : 'AIza...'}">`)}${field('Model', `<input type="text" name="GEMINI_MODEL" value="${esc(model)}">`)}</form>
       <button class="btn btn-gold mt" id="ai-ok">${ic('save')} Simpan</button></div>

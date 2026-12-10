@@ -45,7 +45,8 @@ const NAV = [
   { g: 'Pendidikan', items: [
     { r: '/rombel', i: 'groups', t: 'Rombel Kelas', roles: ['WK', 'GR', 'KS', 'SDM', 'KY', 'PY', ...R_KOR] },
     { r: '/dokumen', i: 'folder_open', t: 'Dokumen Pembelajaran', roles: ['GR', 'WK', 'KS', 'KY', 'SDM', 'PY', ...R_KOR] },
-    { r: '/supervisi', i: 'visibility', t: 'Supervisi', roles: ['GR', 'WK', 'KS', 'KY', 'SDM', 'PY', ...R_KOR] }
+    { r: '/supervisi', i: 'visibility', t: 'Supervisi', roles: ['GR', 'WK', 'KS', 'KY', 'SDM', 'PY', ...R_KOR] },
+    { r: '/ksp', i: 'auto_stories', t: 'Kurikulum (KSP)', roles: ['GR', 'WK', 'KS', 'KY', 'SDM', 'PY', ...R_KOR] }
   ] },
   { g: 'Kepegawaian', items: [
     { r: '/pegawai', i: 'badge', t: 'Data Pegawai', roles: ['KS', 'SDM', 'KY', 'PY'] },
@@ -93,6 +94,8 @@ const ROUTES = [
   ['sk', () => Pages.sk()],
   ['sk/baru', () => Pages.skBaru()],
   ['sk/:id', p => Pages.skDetail(p.id)],
+  ['ksp', () => Pages.ksp()],
+  ['ksp/:doc/:kode', p => Pages.kspBagian(p.doc, p.kode)],
   ['pengaturan', () => Pages.pengaturan()],
   ['cetak/:jenis/:id', p => Pages.cetak(p.jenis, p.id), { bare: true }],
   ['log', () => Pages.log()]
@@ -287,10 +290,10 @@ Pages.landing = function () {
   </div></section>
   <section class="pillars" aria-label="Keunggulan NISMS"><div class="wrap">${pillars.map(p => `<div class="pillar">${ic(p[0], 'fill')}<h4>${p[1]}</h4><p>${p[2]}</p></div>`).join('')}</div></section>
   <section class="section low"><div class="wrap about">
-    <div class="img-card"><img src="assets/logo-mark.png" alt=""><span class="tag">SDQU NUFAIS · Nufais Quran School</span></div>
+    <div class="img-card"><img src="assets/logo-mark.png" alt=""><span class="tag">Sekolah Dasar Quran Nufais</span></div>
     <div><span class="eyebrow">Tentang NISMS</span><h2 style="margin:10px 0">Standar yang jelas, pelaksanaan yang terukur</h2>
       <p class="muted">NISMS memastikan seluruh kegiatan pendidikan di lingkungan Yayasan memiliki standar, dokumentasi yang rapi, dan evaluasi berkelanjutan — dengan nilai Tauhid, Amanah, Adab sebelum Ilmu, dan Tarbiyah sebagai ruhnya.</p>
-      <ul class="checklist"><li>${ic('check_circle', 'fill')}Kurikulum Nasional, Qur'an, dan Adab dalam satu sistem</li><li>${ic('check_circle', 'fill')}Dashboard berbeda untuk setiap jabatan</li><li>${ic('check_circle', 'fill')}Siap untuk SDQU, Nufais Quran School, hingga SMP & SMA</li></ul>
+      <ul class="checklist"><li>${ic('check_circle', 'fill')}Kurikulum Nasional, Qur'an, dan Adab dalam satu sistem</li><li>${ic('check_circle', 'fill')}Dashboard berbeda untuk setiap jabatan</li><li>${ic('check_circle', 'fill')}Siap untuk Sekolah Dasar Quran Nufais, hingga SMP &amp; SMA</li></ul>
       <div class="row between mt"><a class="btn btn-navy" href="#/login">Mulai Sekarang ${ic('arrow_forward')}</a><span class="script" style="transform:rotate(-3deg)">Langkah Kecil, Mimpi Besar</span></div></div>
   </div></section>
   <section class="section mid" id="modul"><div class="wrap"><div class="section-title"><h2>Modul NISMS — Tahap 1</h2><p>Delapan fitur inti untuk tata kelola pendidikan dan kepegawaian.</p></div>

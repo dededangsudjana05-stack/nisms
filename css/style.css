@@ -558,6 +558,26 @@ html.dark .bottom-nav a.active { color: var(--gold); }
 .lembar > img.kop { position: absolute; top: 0; left: 0; width: 210mm; height: 297mm; z-index: 0; pointer-events: none; }
 .lembar > .dok { position: absolute; top: 40mm; left: 26mm; right: 17mm; height: 226mm; overflow: hidden; z-index: 1; font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.42; color: #000; }
 .lembar > .dok > :first-child { margin-top: 0; }
+.lembar .no-hal { position: absolute; right: 17mm; bottom: 33mm; z-index: 1; font: 10pt "Times New Roman", Times, serif; color: #333; }
+.lembar.polos > .dok { top: 20mm; bottom: 20mm; height: auto; left: 20mm; right: 20mm; }
+.dok .sampul { height: 257mm; display: flex; flex-direction: column; align-items: center; text-align: center; border: 3px double #133C6B; padding: 16mm 12mm 12mm; box-sizing: border-box; }
+.dok .sampul .s-top { font: 700 13pt Arial, sans-serif; letter-spacing: 2px; color: #133C6B; }
+.dok .sampul .s-logo { width: 62mm; margin: 22mm 0 16mm; }
+.dok .sampul .s-judul { font: 700 22pt "Times New Roman", serif; color: #133C6B; letter-spacing: 1px; }
+.dok .sampul .s-nama { font: 700 18pt "Times New Roman", serif; margin-top: 6mm; }
+.dok .sampul .s-sub { font: italic 12pt "Times New Roman", serif; margin-top: 6mm; max-width: 140mm; }
+.dok .sampul .s-ta { font: 700 14pt "Times New Roman", serif; margin-top: 10mm; padding: 2mm 8mm; border-top: 2px solid #FDBB2D; border-bottom: 2px solid #FDBB2D; }
+.dok .sampul .s-foot { margin-top: auto; font: 11pt "Times New Roman", serif; }
+.dok .judul-bab { font-size: 14pt; margin-bottom: 8mm; line-height: 1.5; }
+.dok .sub-h2 { font-weight: 700; font-style: italic; margin: 8px 0 2px; }
+.dok .kosong { color: #B3261E; }
+.dok .ttd-dua { display: flex; justify-content: space-between; gap: 10mm; margin-top: 10mm; }
+.dok .ttd-dua .ttd-blk { margin: 0; width: 72mm; }
+.dok .toc-row { display: flex; align-items: baseline; gap: 4px; margin: 0; line-height: 1.32; }
+.dok .toc-row.l1 { font-weight: 700; margin-top: 5px; }
+.dok .toc-row.l2 { padding-left: 8mm; }
+.dok .toc-row i { flex: 1; border-bottom: 1px dotted #555; transform: translateY(-3px); }
+.dok .toc-row b { min-width: 8mm; text-align: right; font-weight: 400; }
 .draf-mark { position: absolute; top: 120mm; left: 0; right: 0; text-align: center; font: 700 34pt Arial, sans-serif; color: rgba(186, 26, 26, .16); transform: rotate(-28deg); z-index: 2; pointer-events: none; letter-spacing: 2px; }
 .dok .c { text-align: center; } .dok .b { font-weight: 700; } .dok .u { text-decoration: underline; } .dok .i { font-style: italic; }
 .dok .mt { margin-top: 10px; }
@@ -590,3 +610,16 @@ html.dark .bottom-nav a.active { color: var(--gold); }
   .lembar:last-child { page-break-after: auto; break-after: auto; }
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 }
+
+/* ---------- KSP ---------- */
+.ksp-list { display: flex; flex-direction: column; }
+.ksp-row { display: flex; align-items: center; gap: 12px; padding: 11px 18px; border-top: 1px solid var(--outline-variant); color: inherit; text-decoration: none; }
+.ksp-row:hover { background: var(--surface-low); }
+.ksp-row .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ksp-row .t .sub { font-size: 12px; color: var(--muted, #6b7280); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ksp-row .ic-dot { color: var(--outline-variant); display: inline-flex; } .ksp-row .ic-dot.on { color: #2e7d4f; }
+.ksp-tbl textarea { width: 100%; min-width: 90px; border: 1px solid transparent; background: transparent; resize: vertical; font: inherit; padding: 4px 6px; border-radius: 6px; }
+.ksp-tbl textarea:focus { border-color: var(--navy); background: var(--surface); outline: none; }
+.ksp-tbl td { padding: 2px 4px; vertical-align: top; }
+.txt-red { color: #B3261E; }
+.sel-ta { width: auto; min-width: 0; padding: 8px 30px 8px 12px; border-radius: var(--r-full); font-weight: 600; }

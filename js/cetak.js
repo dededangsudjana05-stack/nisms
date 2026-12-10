@@ -27,20 +27,24 @@ Pages.cetak = async function (jenis, id) {
   catch (e) { $('#ct-wrap .dok').innerHTML = emptyState('error', 'Dokumen gagal dimuat', esc(e.message)); return; }
   document.title = r.judul + ' — NISMS';
   $('#ct-judul').textContent = r.judul;
-  await paginate($('#ct-wrap'), r.html, r.draf);
+  await paginate($('#ct-wrap'), r.html, r.draf, r.paginate || {});
   const n = $$('#ct-wrap .lembar').length;
   $('#ct-info').textContent = n + ' halaman · Chrome · kertas A4 · Margin: None';
 };
 
 /** Memecah isi dokumen menjadi lembar A4 berkop. Tabel dipecah per baris, daftar bernomor per butir. */
-async function paginate(wrap, html, draf) {
+async function paginate(wrap, html, draf, opt = {}) {
   try { await document.fonts.ready; } catch (e) { }
   const src = document.createElement('div'); src.innerHTML = html;
   wrap.innerHTML = '';
+  if (opt.toc) { // baris daftar isi disiapkan dulu agar ruangnya ikut dihitung
+    const ph = src.querySelector('[data-toc-list]');
+    if (ph) ph.outerHTML = $$('[data-toc]', src).map((el, i) => `<div class="toc-row l${el.dataset.toc}" data-toc-i="${i}"><span>${esc(el.dataset.tocT)}</span><i></i><b>000</b></div>`).join('');
+  }
   let box;
-  const newPage = () => {
-    const pg = document.createElement('div'); pg.className = 'lembar';
-    pg.innerHTML = `<img class="kop" src="assets/kop-a4.jpg" alt="">${draf ? `<div class="draf-mark">${esc(draf)}</div>` : ''}<div class="dok"></div>`;
+  const newPage = (polos) => {
+    const pg = document.createElement('div'); pg.className = 'lembar' + (polos ? ' polos' : '');
+    pg.innerHTML = `${polos ? '' : '<img class="kop" src="assets/kop-a4.jpg" alt="">'}${draf ? `<div class="draf-mark">${esc(draf)}</div>` : ''}<div class="dok"></div>${opt.nomor && !polos ? '<div class="no-hal"></div>' : ''}`;
     wrap.appendChild(pg); box = pg.querySelector('.dok');
   };
   const over = () => box.scrollHeight > box.clientHeight + 1;
@@ -81,6 +85,8 @@ async function paginate(wrap, html, draf) {
   }
 
   function place(node) {
+    if (node.classList.contains('sampul')) { if (!fresh()) newPage(); box.parentNode.remove(); newPage(true); box.appendChild(node); newPage(); return; }
+    if (node.classList.contains('hal-baru') && !fresh()) newPage();
     box.appendChild(node);
     if (!over()) return;
     box.removeChild(node);
@@ -95,11 +101,30 @@ async function paginate(wrap, html, draf) {
     if (n.nodeType !== 1) return;
     place(n);
   });
+  // Halaman kosong di akhir dibuang
+  const pages = $$('.lembar', wrap); const lastP = pages[pages.length - 1];
+  if (lastP && !lastP.querySelector('.dok').children.length && pages.length > 1) lastP.remove();
   // Judul/sub-judul tidak boleh tertinggal sendirian di bawah halaman
   $$('.lembar .dok', wrap).forEach((d, i, all) => {
     const last = d.lastElementChild, next = all[i + 1];
-    if (last && next && last.classList.contains('sub-h')) next.prepend(last);
+    if (last && next && (last.classList.contains('sub-h') || last.classList.contains('sub-h2'))) { next.prepend(last); const l2 = d.lastElementChild; if (l2 && l2.classList.contains('sub-h')) next.prepend(l2); }
   });
+  if (opt.nomor) {
+    // romawi untuk bagian awal, angka mulai dari elemen data-hal="arab"; sampul tanpa nomor
+    const ROM = ['', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii', 'xiii', 'xiv', 'xv'];
+    let mode = 'romawi', n = 0;
+    $$('.lembar', wrap).forEach(pg => {
+      if (pg.classList.contains('polos')) return;
+      if (pg.querySelector('[data-hal="arab"]') && mode !== 'arab') { mode = 'arab'; n = 0; }
+      n++;
+      const lab = mode === 'arab' ? String(n) : (ROM[n] || String(n));
+      pg.dataset.no = lab; const el = pg.querySelector('.no-hal'); if (el) el.textContent = lab;
+    });
+  }
+  if (opt.toc) {
+    const heads = $$('.dok [data-toc]', wrap);
+    $$('[data-toc-i]', wrap).forEach(row => { const h = heads[Number(row.dataset.tocI)]; $('b', row).textContent = h ? (h.closest('.lembar').dataset.no || '') : ''; });
+  }
 }
 
 const RENDER = {
