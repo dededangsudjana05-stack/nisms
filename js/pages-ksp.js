@@ -148,7 +148,7 @@ Pages.ksp = async function (ta) {
 Pages.kspBagian = async function (docId, kode) {
   const it = kspItem(kode);
   if (!it) return go('/ksp');
-  const r = await API.call('kspGet', { id: docId }, { fresh: true });
+  const r = await API.call('kspGet', { id: docId });
   const d = r.dokumen, p = r.bagian.find(x => x.kode === kode) || { isi: {}, status: 'Draf' };
   const isi = p.isi || {};
   const kunci = p.status === 'Disetujui' || d.status === 'Disahkan';

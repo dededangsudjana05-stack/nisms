@@ -217,18 +217,37 @@ function tickClock() {
 }
 
 /* ---------- Sesi ---------- */
-async function loadMe() {
-  const r = await API.call('authMe', {}, { noAuthRedirect: true, fresh: true });
+function applyMe(r) {
   S.user = r.user; S.units = r.units; S.periode = r.periode; S.unread = r.unread; S.deviceRegistered = r.device_registered;
   if (!S.unit || (S.unit !== 'ALL' && !S.units.find(u => u.id === S.unit))) S.unit = (isYayasan() && S.units.length > 1) ? 'ALL' : S.user.unit_id;
   if (S.unit === 'ALL' && !isYayasan()) S.unit = S.user.unit_id;
+}
+/** Data akun: tampil langsung dari perangkat, lalu diperbarui di latar belakang */
+async function loadMe(opt = {}) {
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem('nisms_me') || 'null'); } catch (e) { }
+  const fetchMe = async () => {
+    const r = await API.call('authMe', {}, { noAuthRedirect: true, fresh: true, quiet: !!cached });
+    localStorage.setItem('nisms_me', JSON.stringify(r)); localStorage.setItem('nisms_uid', r.user.id);
+    return r;
+  };
+  if (cached && cached.user && !opt.fresh) {
+    applyMe(cached);
+    fetchMe().then(r => {
+      const changed = JSON.stringify(r) !== JSON.stringify(cached);
+      applyMe(r);
+      if (changed) { S.shell = false; route({ silent: true }); }
+    }).catch(e => { if (e.code === 'AUTH') window.dispatchEvent(new CustomEvent('nisms:logout', { detail: e.message })); });
+    return;
+  }
+  applyMe(await fetchMe());
 }
 function saveSession(r) {
   S.token = r.token; localStorage.setItem('nisms_token', r.token);
 }
 function logout() {
   API.clearCache();
-  localStorage.removeItem('nisms_token'); localStorage.removeItem('nisms_unit');
+  localStorage.removeItem('nisms_token'); localStorage.removeItem('nisms_unit'); localStorage.removeItem('nisms_me'); localStorage.removeItem('nisms_uid');
   Object.assign(S, { token: '', user: null, units: [], unit: '', shell: false });
   go('/'); route();
 }
@@ -247,9 +266,15 @@ window.addEventListener('nisms:fresh', () => {
 function prefetchCommon() {
   if (!S.user) return;
   const u = unitParam();
-  API.prefetch([['dashboard', { unit_id: u }], ['notifList', {}], ['sopTasks', { tanggal: todayISO() }], ['sopList', { unit_id: u }], ['supJadwalList', { unit_id: u }], ['skList', { unit_id: u, pegawai_id: hasRole('KY', 'SDM', 'PY', 'KS') ? '' : S.user.id }]]);
+  const L = [['dashboard', { unit_id: u }], ['notifList', {}], ['sopTasks', { tanggal: todayISO() }], ['sopList', { unit_id: u }], ['supJadwalList', { unit_id: u }],
+    ['skList', { unit_id: u, pegawai_id: hasRole('KY', 'SDM', 'PY', 'KS') ? '' : S.user.id }], ['raporList', { unit_id: u }], ['sopEvalList', { unit_id: u }]];
+  if (hasRole('KS', 'SDM', 'KY', 'PY')) L.push(['pegawaiList', { unit_id: u, semua: true }]);
+  if (hasRole('WK', 'GR', 'KS', 'SDM', 'KY', 'PY', ...R_KOR)) L.push(['rombelList', { unit_id: u }], ['pegawaiList', { unit_id: u }]);
+  const ku = u !== 'ALL' ? u : (S.units.length === 1 ? S.units[0].id : null);
+  if (ku && hasRole('GR', 'WK', 'KS', 'KY', 'SDM', 'PY', ...R_KOR)) L.push(['kspGet', { unit_id: ku, tahun_ajaran: S.periode.tahun_ajaran }]);
+  API.prefetch(L);
 }
-window.addEventListener('nisms:logout', e => { if (S.user) { toast(e.detail || 'Sesi berakhir.', 'error'); S.user = null; S.shell = false; go('/login'); } });
+window.addEventListener('nisms:logout', e => { localStorage.removeItem('nisms_me'); if (S.user) { toast(e.detail || 'Sesi berakhir.', 'error'); S.user = null; S.shell = false; go('/login'); } });
 
 /* ==========================================================
    HALAMAN DEPAN (mengikuti desain referensi)
@@ -364,9 +389,9 @@ Pages.login = async function () {
   }
   async function done(r) {
     saveSession(r);
-    try { await loadMe(); } catch (e) { return toast(e.message, 'error'); }
+    try { await loadMe({ fresh: true }); } catch (e) { return toast(e.message, 'error'); }
     toast('Assalamu\'alaikum, ' + S.user.nama + '!', 'success');
-    prefetchCommon();
+    prefetchCommon(); API.warm();
     const after = sessionStorage.getItem('nisms_after'); sessionStorage.removeItem('nisms_after');
     S.shell = false;
     go(after && after !== '/login' ? after : '/beranda');
@@ -381,6 +406,6 @@ async function boot() {
     try { await loadMe(); } catch (e) { if (e.code === 'AUTH') { localStorage.removeItem('nisms_token'); S.token = ''; } else toast(e.message, 'error'); }
   }
   route();
-  setTimeout(prefetchCommon, 1500);
+  setTimeout(() => { if (S.user) { API.warm(); prefetchCommon(); } }, 1200);
 }
 document.addEventListener('DOMContentLoaded', boot);
