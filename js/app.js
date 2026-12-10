@@ -69,6 +69,7 @@ function navItems() {
 const ROUTES = [
   ['', () => S.user ? go('/beranda') : (localStorage.getItem('nisms_device') ? go('/absen') : Pages.landing()), { pub: true }],
   ['login', () => Pages.login(), { pub: true }],
+  ['daftar', () => Pages.daftar(), { pub: true }],
   ['absen', () => Pages.absen(), { pub: true }],
   ['beranda', () => Pages.dashboard()],
   ['notifikasi', () => Pages.notifikasi()],
@@ -347,7 +348,8 @@ Pages.login = async function () {
       <form id="f-email" class="form mt">${field('Alamat Gmail', `<input type="email" name="email" required placeholder="nama@gmail.com" value="${esc(prefill || localStorage.getItem('nisms_last_email') || '')}" autocomplete="email">`)}
       <button class="btn btn-gold btn-lg btn-block" type="submit">Kirim Kode Masuk ${ic('send')}</button></form>
       <div id="g-btn" class="mt" style="display:flex;justify-content:center"></div>
-      <p class="small muted mt center">Ingin absen saja? <a href="#/absen">Buka halaman absen</a></p>`;
+      <p class="small muted mt center">Ingin absen saja? <a href="#/absen">Buka halaman absen</a></p>
+      <div class="card card-pad mt center" style="background:var(--surface-low)"><b>Pegawai baru?</b><div class="small muted" style="margin:2px 0 8px">Daftarkan diri Anda, lalu tunggu persetujuan Kepala Sekolah.</div><a class="btn btn-outline btn-sm" href="#/daftar">${ic('person_add')} Daftar sebagai Pegawai</a></div>`;
     $('#f-email').onsubmit = async e => {
       e.preventDefault(); const email = formObj(e.target).email.toLowerCase();
       const r = await run(e.submitter, () => API.call('authOtpRequest', { email }));
@@ -396,6 +398,54 @@ Pages.login = async function () {
     S.shell = false;
     go(after && after !== '/login' ? after : '/beranda');
   }
+};
+
+/* ---------- Pendaftaran mandiri pegawai baru ---------- */
+Pages.daftar = async function () {
+  if (S.user) return go('/beranda');
+  $('#app').innerHTML = publicHeader('login') + `
+  <div class="auth-wrap">
+    <div class="auth-side"><span class="eyebrow on-dark">NISMS · ${esc(CFG.YAYASAN)}</span><h1>Ahlan wa sahlan,<br><span>pegawai baru</span></h1>
+      <p>Isi data diri Anda dengan Gmail yang aktif. Setelah Kepala Sekolah menyetujui, Anda akan menerima email dan dapat langsung masuk.</p>
+      <ul class="checklist" style="color:#fff"><li>${ic('check_circle', 'fill')}Gmail diverifikasi dengan kode</li><li>${ic('check_circle', 'fill')}Disetujui Kepala Sekolah</li><li>${ic('check_circle', 'fill')}Setelah aktif: lengkapi profil &amp; daftarkan wajah</li></ul></div>
+    <div class="auth-form"><div class="inner" id="dft-box">${skeleton(2)}</div></div>
+  </div>` + publicFooter();
+  if (!API.configured()) { $('#dft-box').innerHTML = emptyState('settings_alert', 'Server belum dihubungkan'); return; }
+  let units = [];
+  try { units = (await API.call('publicInfo', {}, { fresh: true })).units || []; } catch (e) { $('#dft-box').innerHTML = emptyState('error', 'Gagal memuat', esc(e.message)); return; }
+  const box = $('#dft-box');
+  const step1 = (pre = '') => {
+    box.innerHTML = `<span class="eyebrow">Daftar · Langkah 1 dari 2</span><h2 style="margin:8px 0 4px">Verifikasi Gmail</h2><p class="muted">Gmail ini nantinya dipakai untuk masuk ke NISMS.</p>
+      <form id="d1" class="form mt">${field('Alamat Gmail', `<input type="email" name="email" required placeholder="nama@gmail.com" value="${esc(pre)}" autocomplete="email">`)}
+      <button class="btn btn-gold btn-lg btn-block" type="submit">Kirim Kode Verifikasi ${ic('send')}</button></form>
+      <p class="small muted mt center">Sudah punya akun? <a href="#/login">Masuk</a></p>`;
+    $('#d1').onsubmit = async e => { e.preventDefault(); const email = formObj(e.target).email.trim().toLowerCase(); if (await run(e.submitter, () => API.call('daftarOtpRequest', { email }))) step2(email); };
+  };
+  const step2 = email => {
+    box.innerHTML = `<span class="eyebrow">Daftar · Langkah 2 dari 2</span><h2 style="margin:8px 0 4px">Data diri</h2><p class="muted">Kode 6 angka telah dikirim ke <b>${esc(email)}</b>. Periksa juga folder Spam.</p>
+      <form id="d2" class="form g2 mt">
+        ${field('Kode verifikasi *', '<input type="text" name="kode" inputmode="numeric" maxlength="6" required placeholder="6 angka" autocomplete="one-time-code">', '', 'full')}
+        ${field('Nama lengkap dengan gelar *', '<input type="text" name="nama" required placeholder="mis. Ahmad Fauzi, S.Pd.">', '', 'full')}
+        ${field('No. HP / WhatsApp *', '<input type="tel" name="hp" required placeholder="08xxxxxxxxxx">')}
+        ${field('Jenis kelamin', `<select name="jenis_kelamin">${opt([{ id: 'L', nama: 'Laki-laki' }, { id: 'P', nama: 'Perempuan' }], '', 'id', 'nama', '— pilih —')}</select>`)}
+        ${units.length > 1 ? field('Unit sekolah *', `<select name="unit_id" required>${opt(units, '', 'id', 'nama', '— pilih —')}</select>`, '', 'full') : `<input type="hidden" name="unit_id" value="${esc((units[0] || {}).id || '')}">`}
+        ${field('Posisi *', `<select name="ranah" required>${opt(['Guru', 'TU', 'Keuangan', 'Kebersihan', 'Keamanan'], '', '', '', '— pilih —')}</select>`)}
+        ${field('Jabatan', '<input type="text" name="jabatan" placeholder="mis. Guru Kelas 2B / Staf TU">')}
+        ${field('Mata pelajaran yang diampu', '<input type="text" name="mapel" placeholder="khusus guru">')}
+        ${field('Pendidikan terakhir', '<input type="text" name="pendidikan" placeholder="mis. S1 Pendidikan Guru SD">')}
+        <button class="btn btn-gold btn-lg btn-block full" type="submit">Kirim Pendaftaran ${ic('send')}</button>
+      </form><div class="row between mt small"><a href="#" id="d-back">${ic('arrow_back')} Ganti email</a><a href="#" id="d-resend">Kirim ulang kode</a></div>`;
+    $('#d-back').onclick = e => { e.preventDefault(); step1(email); };
+    $('#d-resend').onclick = async e => { e.preventDefault(); await run(null, () => API.call('daftarOtpRequest', { email })); };
+    $('#d2').onsubmit = async e => {
+      e.preventDefault();
+      const d = formObj(e.target); d.email = email;
+      if (await run(e.submitter, () => API.call('daftarSubmit', d))) {
+        box.innerHTML = `<div class="center">${emptyState('mark_email_read', 'Pendaftaran terkirim', 'Kepala Sekolah akan memeriksa data Anda. Setelah disetujui, Anda menerima email di <b>' + esc(email) + '</b> dan dapat langsung masuk.', `<a class="btn btn-gold" href="#/">${ic('home')} Kembali ke beranda</a>`)}</div>`;
+      }
+    };
+  };
+  step1();
 };
 
 /* ---------- Mulai ---------- */

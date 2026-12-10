@@ -124,8 +124,24 @@ function profilForm(p) {
 
 /* ---------- DATA PEGAWAI ---------- */
 Pages.pegawaiList = async function () {
-  const r = await API.call('pegawaiList', { unit_id: unitParam(), semua: true });
-  $('#view').innerHTML = pageHead('Kepegawaian', 'Data Pegawai', 'Akun, jabatan, dan peran setiap pegawai', hasRole('KS', 'SDM') ? `<button class="btn btn-gold" id="add-p">${ic('person_add')} Tambah Pegawai</button>` : '') + `<div class="card" id="tbl"></div>`;
+  const [r, dft] = await Promise.all([API.call('pegawaiList', { unit_id: unitParam(), semua: true }), hasRole('KS') ? API.call('daftarList', { unit_id: unitParam() }, { fresh: true }).catch(() => ({ items: [] })) : Promise.resolve({ items: [] })]);
+  const RANAH_ROLE = { Guru: 'GR', TU: 'STF', Keuangan: 'KEU', Kebersihan: 'STF', Keamanan: 'STF' };
+  $('#view').innerHTML = pageHead('Kepegawaian', 'Data Pegawai', 'Akun, jabatan, dan peran setiap pegawai', hasRole('KS', 'SDM') ? `<button class="btn btn-gold" id="add-p">${ic('person_add')} Tambah Pegawai</button>` : '') +
+    (dft.items.length ? `<div class="card mb" style="border-left:4px solid var(--gold)"><div class="card-head"><h3>${ic('how_to_reg', 'fill')} ${dft.items.length} pendaftar menunggu persetujuan</h3></div>
+      <div class="ksp-list">${dft.items.map(x => `<div class="ksp-row"><span class="t"><b>${esc(x.nama)}</b><span class="sub">${esc(x.email)} · ${esc(x.ranah)}${x.jabatan ? ' · ' + esc(x.jabatan) : ''}${x.mapel ? ' · ' + esc(x.mapel) : ''} · ${esc(unitName(x.unit_id))} · daftar ${tgl(x.created_at, true)}</span></span>
+        <button class="btn btn-sm btn-ghost" data-tolak="${x.id}">${ic('close')} Tolak</button><button class="btn btn-sm btn-gold" data-setuju="${x.id}">${ic('how_to_reg')} Periksa &amp; Setujui</button></div>`).join('')}</div></div>` : '') +
+    `<div class="card" id="tbl"></div>`;
+  $$('[data-setuju]').forEach(b => b.onclick = () => {
+    const x = dft.items.find(y => y.id === b.dataset.setuju);
+    pegawaiForm({ nama: x.nama, email: x.email, unit_id: x.unit_id, hp: x.hp, ranah: x.ranah, jabatan: x.jabatan, mapel: x.mapel, jenis_kelamin: x.jenis_kelamin, pendidikan: x.pendidikan, roles: RANAH_ROLE[x.ranah] || 'STF', aktif: 'Y', tgl_bergabung: todayISO() }, () => Pages.pegawaiList(),
+      { title: 'Setujui Pendaftar: ' + x.nama, ok: 'Setujui & Aktifkan', lockEmail: true, submit: d => API.call('daftarPutus', { id: x.id, aksi: 'setujui', pegawai: d }) });
+  });
+  $$('[data-tolak]').forEach(b => b.onclick = async () => {
+    const x = dft.items.find(y => y.id === b.dataset.tolak);
+    const c = await confirmBox(`Tolak pendaftaran ${x.nama}? Pendaftar akan menerima email pemberitahuan.`, { input: 'Alasan (opsional)', ok: 'Tolak', danger: true });
+    if (c === null || c === false) return;
+    if (await run(null, () => API.call('daftarPutus', { id: x.id, aksi: 'tolak', catatan: c || '' }))) Pages.pegawaiList();
+  });
   dataTable($('#tbl'), {
     rows: r.items, exportName: 'pegawai',
     filters: [{ key: 'ranah', label: 'Semua ranah', options: ['Guru', 'TU', 'Keuangan', 'Kebersihan', 'Keamanan', 'Yayasan'].map(x => ({ v: x, l: x })) }, { key: 'aktif', label: 'Semua status', options: [{ v: 'Y', l: 'Aktif' }, { v: 'N', l: 'Nonaktif' }] }],
@@ -143,14 +159,14 @@ Pages.pegawaiList = async function () {
   const a = $('#add-p'); if (a) a.onclick = () => pegawaiForm({ unit_id: unitParam() !== 'ALL' ? unitParam() : S.user.unit_id, aktif: 'Y' }, () => Pages.pegawaiList());
 };
 
-function pegawaiForm(p, after) {
+function pegawaiForm(p, after, cfg = {}) {
   const sdm = hasRole('SDM');
   const roles = Object.keys(ROLE_NAMA).filter(r => sdm || !R_YAY.includes(r));
   const cur = (p.roles || '').split(',');
   const m = modal({
-    title: p.id ? 'Ubah Data Pegawai' : 'Tambah Pegawai', wide: true, body: `<form class="form g3" id="pg">
+    title: cfg.title || (p.id ? 'Ubah Data Pegawai' : 'Tambah Pegawai'), wide: true, body: `<form class="form g3" id="pg">
       ${field('Nama lengkap *', `<input type="text" name="nama" required value="${esc(p.nama)}">`)}
-      ${field('Gmail (untuk login) *', `<input type="email" name="email" required value="${esc(p.email)}">`)}
+      ${field('Gmail (untuk login) *', `<input type="email" name="email" required value="${esc(p.email)}" ${cfg.lockEmail ? 'readonly' : ''}>`)}
       ${field('Unit *', `<select name="unit_id">${opt(S.units, p.unit_id)}</select>`)}
       ${field('NIY', `<input type="text" name="niy" value="${esc(p.niy)}">`)}
       ${field('Jabatan', `<input type="text" name="jabatan" value="${esc(p.jabatan)}" placeholder="Guru Kelas 1A">`)}
@@ -163,14 +179,15 @@ function pegawaiForm(p, after) {
       ${field('Jenis kelamin', `<select name="jenis_kelamin">${opt([{ id: 'L', nama: 'Laki-laki' }, { id: 'P', nama: 'Perempuan' }], p.jenis_kelamin, 'id', 'nama', '— pilih —')}</select>`)}
       ${field('Peran (hak akses)', `<div class="chips-select">${roles.map(r => `<label><input type="checkbox" name="roles" data-multi value="${r}" ${cur.includes(r) ? 'checked' : ''}>${ROLE_NAMA[r]}</label>`).join('')}</div>`, 'Satu orang boleh memiliki beberapa peran.', 'full')}
       ${sdm ? field('Akses unit', `<select name="akses_unit">${opt([{ id: '', nama: 'Hanya unitnya sendiri' }, { id: '*', nama: 'Semua unit (pengurus yayasan)' }], p.akses_unit || '')}</select>`) : ''}
+      ${cfg.submit ? `<input type="hidden" name="pendidikan" value="${esc(p.pendidikan || '')}">` : ''}
       ${field('Status akun', `<select name="aktif">${opt([{ id: 'Y', nama: 'Aktif' }, { id: 'N', nama: 'Nonaktif' }], p.aktif || 'Y')}</select>`)}
     </form>`,
-    foot: `<button class="btn btn-ghost" data-close>Batal</button><button class="btn btn-gold" id="pg-ok">${ic('save')} Simpan</button>`
+    foot: `<button class="btn btn-ghost" data-close>Batal</button><button class="btn btn-gold" id="pg-ok">${ic('save')} ${esc(cfg.ok || 'Simpan')}</button>`
   });
   $('#pg-ok', m).onclick = async e => {
     const d = formObj($('#pg', m)); d.id = p.id; d.roles = (d.roles || []).join(',');
     if (!d.roles) return toast('Pilih minimal satu peran.', 'error');
-    if (await run(e.target, () => API.call('pegawaiSave', d))) { m.close(); after && after(); }
+    if (await run(e.target, () => cfg.submit ? cfg.submit(d) : API.call('pegawaiSave', d))) { m.close(); after && after(); }
   };
 }
 
