@@ -26,7 +26,7 @@ function avatar(p, cls = '') { return `<span class="avatar ${cls}">${p && p.foto
 /* Warna status */
 const STATUS_COLOR = {
   'Disahkan': 'green', 'Disetujui': 'green', 'Terlaksana': 'green', 'Tepat Waktu': 'green', 'Final': 'green', 'Selesai': 'green', 'Terverifikasi': 'green', 'Pulang': 'green',
-  'Diajukan': 'blue', 'Diusulkan': 'blue', 'Diunggah': 'blue', 'Terjadwal': 'blue', 'Dalam Proses': 'blue', 'Dinilai': 'blue', 'Muhasabah': 'purple',
+  'Diajukan': 'blue', 'Diperiksa': 'purple', 'Diusulkan': 'blue', 'Diunggah': 'blue', 'Terjadwal': 'blue', 'Dalam Proses': 'blue', 'Dinilai': 'blue', 'Muhasabah': 'purple',
   'Draf': 'gray', 'Belum': 'gray', 'Usang': 'gray',
   'Revisi': 'gold', 'Perlu Revisi': 'gold', 'Dikembalikan': 'gold', 'Terlambat': 'gold', 'Pulang Awal': 'gold', 'Terbuka': 'gold',
   'Tidak Berlaku': 'red', 'Dicabut': 'red', 'Tidak Hadir': 'red', 'Tidak Terlaksana': 'red'

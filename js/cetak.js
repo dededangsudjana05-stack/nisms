@@ -157,18 +157,21 @@ const RENDER = {
     const r = await API.call('sopGet', { id });
     const s = r.item, v = r.versi.find(x => x.id === s.versi_aktif_id) || r.versi[0], isi = (v && v.isi) || {};
     const sah = v && v.status === 'Disahkan';
-    const aset = sah ? await API.call('dokAset', { ttd: [v.disahkan_oleh], stempel: [s.unit_id] }) : { ttd: {}, stempel: {} };
+    const yay = !!v.pengesah_jabatan || !sah; // pengesahan oleh Yayasan (SOP lama: Kepala Sekolah)
+    const jab = v.pengesah_jabatan || (yay ? 'Ketua Yayasan Nufais Ishlahul Fikri' : 'Kepala ' + (s.unit_nama || 'Sekolah'));
+    const capKey = yay ? 'YAYASAN' : s.unit_id;
+    const aset = sah ? await API.call('dokAset', { ttd: [v.disahkan_oleh], stempel: [capKey] }) : { ttd: {}, stempel: {} };
     const FN = { harian: 'Harian', mingguan: 'Mingguan', bulanan: 'Bulanan', per_kegiatan: 'Per kegiatan' };
     let h = `<table class="bord idt"><tr><td rowspan="5" class="c" style="width:32%"><b>${esc(s.unit_nama || '')}</b><br><span style="font-size:10pt">Yayasan Nufais Ishlahul Fikri</span></td><td style="width:27%">Nomor SOP</td><td>${esc(s.nomor || '-')}</td></tr>
       <tr><td>Tanggal Pembuatan</td><td>${tglID(v.created_at)}</td></tr><tr><td>Versi / Revisi</td><td>${esc(v.no_versi)}${v.catatan_revisi ? ' — ' + esc(v.catatan_revisi) : ''}</td></tr>
-      <tr><td>Tanggal Efektif</td><td>${v.tgl_berlaku ? tglID(v.tgl_berlaku) : '-'}</td></tr><tr><td>Disahkan oleh</td><td>${esc(v.disahkan_nama || '-')}<br><span style="font-size:10pt">Kepala Sekolah</span></td></tr>
+      <tr><td>Tanggal Efektif</td><td>${v.tgl_berlaku ? tglID(v.tgl_berlaku) : '-'}</td></tr><tr><td>Disahkan oleh</td><td>${esc(v.disahkan_nama || '-')}<br><span style="font-size:10pt">${esc(jab)}</span></td></tr>
       <tr><td colspan="3" class="c b" style="font-size:13pt;padding:8px">STANDAR OPERASIONAL PROSEDUR<br>${esc(String(s.judul).toUpperCase())}</td></tr></table>
       <table class="kv3 mt"><tr><td>Bidang</td><td>:</td><td>${esc(s.bidang)}</td></tr><tr><td>Penanggung jawab</td><td>:</td><td>${esc(s.pj_nama)}</td></tr><tr><td>Pelaksana</td><td>:</td><td>${String(s.sasaran_roles || '').split(',').filter(Boolean).map(x => ROLE_NAMA[x] || x).join(', ')}</td></tr></table>`;
     [['A. Tujuan', 'tujuan'], ['B. Ruang Lingkup', 'ruang_lingkup'], ['C. Definisi', 'definisi'], ['D. Pihak Terkait', 'pihak_terkait']].forEach(x => { if (isi[x[1]]) h += `<div class="sub-h">${x[0]}</div><p class="pre">${esc(isi[x[1]])}</p>`; });
     h += `<div class="sub-h">E. Prosedur / Langkah-langkah</div><table class="bord"><thead><tr><th style="width:7%">No</th><th>Uraian Kegiatan</th><th style="width:20%">Pelaksana</th><th style="width:15%">Frekuensi</th><th style="width:11%">Bukti</th></tr></thead><tbody>
       ${(isi.langkah || []).map((l, i) => `<tr><td class="c">${i + 1}</td><td>${esc(l.uraian)}</td><td>${esc(l.pelaksana || '-')}</td><td>${FN[l.frekuensi] || '-'}</td><td class="c">${l.wajib_bukti ? 'Wajib' : '-'}</td></tr>`).join('')}</tbody></table>`;
     [['F. Indikator Keberhasilan', 'indikator'], ['G. Dokumen / Formulir Terkait', 'dokumen_terkait'], ['H. Referensi', 'referensi']].forEach(x => { if (isi[x[1]]) h += `<div class="sub-h">${x[0]}</div><p class="pre">${esc(isi[x[1]])}</p>`; });
-    h += ttdBlock({ atas: [sah ? `Ditetapkan tanggal ${tglID(v.tgl_sah)}` : '&nbsp;', 'Mengesahkan,'], jabatan: 'Kepala ' + (s.unit_nama || 'Sekolah'), nama: v.disahkan_nama, ttd: aset.ttd[v.disahkan_oleh], cap: aset.stempel[s.unit_id] });
+    h += ttdBlock({ atas: [sah ? `Ditetapkan tanggal ${tglID(v.tgl_sah)}` : '&nbsp;', 'Mengesahkan,'], jabatan: jab + ',', nama: v.disahkan_nama, ttd: aset.ttd[v.disahkan_oleh], cap: aset.stempel[capKey] });
     return { judul: (s.nomor || 'SOP') + ' ' + s.judul, html: h, draf: sah ? '' : 'DRAF — BELUM DISAHKAN' };
   },
 

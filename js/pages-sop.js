@@ -5,7 +5,7 @@
 const BIDANG_SOP = ['Kurikulum Nasional', "Qur'an", 'Adab', 'Kesiswaan', 'Kepegawaian', 'Supervisi', 'Sarana Prasarana', 'Keamanan', 'Kebersihan', 'Keuangan', 'Humas', 'Umum'];
 const FREK = [{ id: 'harian', nama: 'Harian' }, { id: 'mingguan', nama: 'Mingguan' }, { id: 'bulanan', nama: 'Bulanan' }, { id: 'per_kegiatan', nama: 'Per kegiatan' }];
 const FREK_NAMA = { harian: 'Harian', mingguan: 'Mingguan', bulanan: 'Bulanan', per_kegiatan: 'Per kegiatan' };
-const SOP_EDITOR = ['KS', 'KOR_KURNAS', 'KOR_QURAN', 'KOR_ADAB', 'SDM'];
+const SOP_EDITOR = ['KS', 'KOR_KURNAS', 'KOR_QURAN', 'KOR_ADAB', 'SDM', 'GR', 'WK']; // GR/WK mengusulkan
 
 /* ---------- Daftar SOP ---------- */
 Pages.sopList = async function () {
@@ -13,10 +13,10 @@ Pages.sopList = async function () {
   const ed = hasRole(SOP_EDITOR);
   const n = s => r.items.filter(x => x.status === s).length;
   $('#view').innerHTML = pageHead('Mutu & SOP', 'Daftar SOP', 'Arsip digital seluruh SOP sekolah', ed ? `<a class="btn btn-gold" href="#/sop/baru">${ic('auto_awesome')} Buat SOP</a>` : '') +
-    `<div class="grid g4 mb">${statCard('verified', n('Disahkan'), 'SOP berlaku', 'green')}${statCard('pending', r.items.filter(x => x.draf_status === 'Diajukan').length, 'Menunggu pengesahan', 'gold')}${statCard('edit_note', n('Draf') + n('Revisi'), 'Draf / revisi')}${statCard('block', n('Tidak Berlaku'), 'Tidak berlaku', 'red')}</div><div class="card" id="tbl"></div>`;
+    `<div class="grid g4 mb">${statCard('verified', n('Disahkan'), 'SOP berlaku', 'green')}${statCard('pending', r.items.filter(x => ['Diajukan', 'Diperiksa'].includes(x.draf_status)).length, 'Menunggu pemeriksaan / pengesahan', 'gold')}${statCard('edit_note', n('Draf') + n('Revisi'), 'Draf / revisi')}${statCard('block', n('Tidak Berlaku'), 'Tidak berlaku', 'red')}</div><div class="card" id="tbl"></div>`;
   dataTable($('#tbl'), {
     rows: r.items, exportName: 'daftar-sop',
-    filters: [{ key: 'status', label: 'Semua status', options: ['Disahkan', 'Diajukan', 'Draf', 'Revisi', 'Tidak Berlaku'].map(x => ({ v: x, l: x })) }, { key: 'bidang', label: 'Semua bidang', options: BIDANG_SOP.map(x => ({ v: x, l: x })) }],
+    filters: [{ key: 'status', label: 'Semua status', options: ['Disahkan', 'Diperiksa', 'Diajukan', 'Draf', 'Revisi', 'Tidak Berlaku'].map(x => ({ v: x, l: x })) }, { key: 'bidang', label: 'Semua bidang', options: BIDANG_SOP.map(x => ({ v: x, l: x })) }],
     columns: [
       { key: 'nomor', label: 'Nomor', render: x => `<span class="nowrap tabnum">${esc(x.nomor || '—')}</span>` },
       { key: 'judul', label: 'Judul SOP', render: x => `<a href="#/sop/${x.id}"><b>${esc(x.judul)}</b></a>${x.dibuat_ai === 'Y' ? ' <span class="badge b-purple">' + ic('auto_awesome') + ' AI</span>' : ''}<span class="sub">${esc(x.bidang)} · PJ: ${esc(x.pj_nama)}</span>` },
@@ -69,7 +69,7 @@ Pages.sopEdit = async function (id) {
         ${field('Catatan versi / revisi', `<input type="text" name="catatan_revisi" value="${esc(catatan)}" placeholder="mis. Versi awal">`)}</div></div>
     </div>
     <div class="stack"><div class="card card-pad" style="position:sticky;top:84px"><span class="eyebrow">Alur pengesahan</span>
-      <ul class="timeline mt"><li class="on"><b>Draf</b><div class="small muted">Disusun koordinator/Kepsek</div></li><li><b>Diajukan</b><div class="small muted">Menunggu pemeriksaan Kepala Sekolah</div></li><li><b>Disahkan</b><div class="small muted">Bernomor, ber-PDF, checklist aktif</div></li></ul>
+      <ul class="timeline mt"><li class="on"><b>Draf</b><div class="small muted">Disusun guru, koordinator, atau Kepsek</div></li><li><b>Diajukan</b><div class="small muted">Diperiksa Kepala Sekolah</div></li><li><b>Diperiksa</b><div class="small muted">Menunggu pengesahan Ketua Yayasan</div></li><li><b>Disahkan</b><div class="small muted">Ditandatangani Yayasan, bernomor, checklist aktif</div></li></ul>
       <div class="stack mt"><button type="button" class="btn btn-outline btn-block" id="save-d">${ic('save')} Simpan Draf</button><button type="button" class="btn btn-gold btn-block" id="save-s">${ic('send')} Simpan & Ajukan</button></div></div></div>
   </div></form>`;
 
@@ -161,14 +161,19 @@ Pages.sopDetail = async function (id, showDraft) {
   const aktif = versi.find(v => v.id === s.versi_aktif_id), draf = versi.find(v => v.id === s.versi_draf_id);
   const tampil = showDraft && draf ? draf : (aktif || draf || versi[0]);
   const acts = [];
-  if (draf && ['Draf', 'Revisi'].includes(draf.status) && r.bisa_ubah) acts.push(`<a class="btn btn-outline" href="#/sop/${id}/ubah">${ic('edit')} Lanjutkan Draf</a>`, `<button class="btn btn-gold" id="b-ajukan">${ic('send')} Ajukan ke Kepsek</button>`);
-  if (draf && draf.status === 'Diajukan' && r.bisa_sahkan) acts.push(`<button class="btn btn-outline" id="b-kembali">${ic('undo')} Kembalikan</button>`, `<button class="btn btn-gold" id="b-sahkan">${ic('verified')} Sahkan SOP</button>`);
-  if (aktif && !draf && r.bisa_ubah && s.status === 'Disahkan') acts.push(`<button class="btn btn-outline" id="b-revisi">${ic('history_edu')} Buat Revisi</button>`);
+  if (draf && ['Draf', 'Revisi'].includes(draf.status) && r.bisa_ubah) acts.push(`<a class="btn btn-outline" href="#/sop/${id}/ubah">${ic('edit')} Lanjutkan Draf</a>`, `<button class="btn btn-gold" id="b-ajukan">${ic('send')} ${hasRole('KS', 'KY') ? 'Ajukan ke Yayasan' : 'Ajukan ke Kepsek'}</button>`);
+  const menunggu = draf && ['Diajukan', 'Diperiksa'].includes(draf.status);
+  if (menunggu && ((draf.status === 'Diajukan' && r.bisa_teruskan) || r.bisa_sahkan)) acts.push(`<button class="btn btn-outline" id="b-kembali">${ic('undo')} Kembalikan</button>`);
+  if (draf && draf.status === 'Diajukan' && r.bisa_teruskan && !r.bisa_sahkan) acts.push(`<button class="btn btn-gold" id="b-teruskan">${ic('forward')} Teruskan ke Yayasan</button>`);
+  if (menunggu && r.bisa_sahkan) acts.push(`<button class="btn btn-gold" id="b-sahkan">${ic('verified')} Sahkan SOP</button>`);
+  if (aktif && !draf && r.bisa_revisi && s.status === 'Disahkan') acts.push(`<button class="btn btn-outline" id="b-revisi">${ic('history_edu')} Buat Revisi</button>`);
   acts.push(`<a class="btn btn-navy" href="#/cetak/sop/${id}">${ic('print')} ${aktif ? 'Cetak Kop Resmi' : 'Pratinjau Kop'}</a>`);
   if (tampil && tampil.pdf_url) acts.push(`<a class="btn btn-ghost btn-icon" href="${esc(tampil.pdf_url)}" target="_blank" rel="noopener" title="Arsip PDF di Drive">${ic('cloud_download')}</a>`);
   const isi = (tampil && tampil.isi) || {};
   $('#view').innerHTML = pageHead('Mutu & SOP · ' + esc(s.bidang), esc(s.judul), `${badge(s.status)} ${esc(s.nomor || 'Belum bernomor')} · ${esc(s.unit_nama || '')}`, acts.join('')) +
-  (draf && draf.status === 'Revisi' && draf.catatan_pengesah ? `<div class="card card-pad mb" style="border-left:4px solid var(--gold)"><b>${ic('feedback', 'fill')} Catatan Kepala Sekolah:</b> ${esc(draf.catatan_pengesah)}</div>` : '') +
+  (draf && draf.catatan_pengesah && ['Revisi', 'Diperiksa'].includes(draf.status) ? `<div class="card card-pad mb" style="border-left:4px solid var(--gold)"><b>${ic('feedback', 'fill')} ${draf.status === 'Revisi' ? 'Catatan perbaikan' : 'Catatan Kepala Sekolah'}:</b> ${esc(draf.catatan_pengesah)}</div>` : '') +
+  (draf && draf.status === 'Diajukan' ? `<div class="card card-pad mb small" style="border-left:4px solid var(--navy)">${ic('hourglass_top', 'fill')} Usulan dari <b>${esc(draf.diajukan_nama || '-')}</b> menunggu pemeriksaan Kepala Sekolah.</div>` : '') +
+  (draf && draf.status === 'Diperiksa' ? `<div class="card card-pad mb small" style="border-left:4px solid var(--navy)">${ic('hourglass_top', 'fill')} Sudah diperiksa ${esc(draf.diperiksa_nama || 'Kepala Sekolah')}, menunggu pengesahan <b>Ketua Yayasan</b>.</div>` : '') +
   (aktif && draf ? `<div class="tabs"><button class="tab ${!showDraft ? 'active' : ''}" id="t-akt">Versi berlaku (v${aktif.no_versi})</button><button class="tab ${showDraft ? 'active' : ''}" id="t-drf">Draf revisi (v${draf.no_versi}) ${badge(draf.status)}</button></div>` : '') +
   `<div class="grid g-2-1"><div class="card card-pad doc">
     <div class="doc-kop"><b style="font:700 16px var(--f-display);color:var(--heading)">STANDAR OPERASIONAL PROSEDUR</b><div style="font:600 18px var(--f-display);margin-top:4px">${esc(s.judul)}</div></div>
@@ -180,16 +185,17 @@ Pages.sopDetail = async function (id, showDraft) {
   <div class="stack"><div class="card"><div class="card-head"><h3>${ic('history', 'fill')} Riwayat Versi</h3></div><div class="card-body"><ul class="timeline">${versi.map(v => `<li class="${v.id === s.versi_aktif_id ? 'on' : ''}"><b>Versi ${v.no_versi}</b> ${badge(v.status)}${v.dibuat_ai === 'Y' ? ' <span class="badge b-purple">AI</span>' : ''}
       <div class="small muted">${esc(v.catatan_revisi || '')}</div><div class="small muted">Dibuat ${tgl(v.created_at)}${v.disahkan_nama ? ' · Disahkan ' + esc(v.disahkan_nama) + ' ' + tgl(v.tgl_sah) : ''}${v.tgl_berlaku ? ' · Berlaku ' + tgl(v.tgl_berlaku) : ''}</div>${v.pdf_url ? `<a class="small" href="${esc(v.pdf_url)}" target="_blank" rel="noopener">${ic('picture_as_pdf')} PDF v${v.no_versi}</a>` : ''}</li>`).join('')}</ul></div></div>
     ${aktif ? `<div class="card card-pad"><b>${ic('task_alt', 'fill')} Checklist aktif</b><p class="small muted mt">${r.items.length} langkah menjadi checklist bagi peran sasaran sejak ${tgl(aktif.tgl_berlaku)}.</p><div class="row"><a class="btn btn-sm btn-outline" href="#/tugas-sop">Lihat tugas saya</a>${hasRole('KS', 'KY', 'SDM', 'PY', ...R_KOR) ? `<a class="btn btn-sm btn-outline" href="#/sop-monitor">Monitoring</a>` : ''}</div></div>` : ''}
-    ${s.status === 'Disahkan' && r.bisa_sahkan ? `<button class="btn btn-danger btn-sm" id="b-nonaktif">${ic('block')} Nyatakan tidak berlaku</button>` : ''}
+    ${s.status === 'Disahkan' && r.bisa_nonaktif ? `<button class="btn btn-danger btn-sm" id="b-nonaktif">${ic('block')} Nyatakan tidak berlaku</button>` : ''}
   </div></div>`;
   const on = (sel, fn) => { const b = $(sel); if (b) b.onclick = fn; };
   on('#t-akt', () => Pages.sopDetail(id, false)); on('#t-drf', () => Pages.sopDetail(id, true));
+  on('#b-teruskan', async e => { const c = await confirmBox('Teruskan usulan SOP ini ke Ketua Yayasan untuk disahkan?', { input: 'Catatan untuk Yayasan (opsional)', ok: 'Teruskan' }); if (c === null) return; if (await run(null, () => API.call('sopForward', { id, catatan: c || '' }))) Pages.sopDetail(id, true); });
   on('#b-ajukan', async e => { if (await run(e.currentTarget, () => API.call('sopSubmit', { id }))) Pages.sopDetail(id, true); });
   on('#b-revisi', async e => { const c = await confirmBox('Buat draf revisi dari versi yang berlaku? Versi lama tetap berlaku sampai revisi disahkan.', { input: 'Alasan / catatan revisi' }); if (c === null) return; if (await run(e.currentTarget, () => API.call('sopRevise', { id, catatan_revisi: c }))) go('/sop/' + id + '/ubah'); });
   on('#b-kembali', async e => { const c = await confirmBox('Kembalikan SOP ini untuk diperbaiki.', { input: 'Catatan perbaikan (wajib)', ok: 'Kembalikan' }); if (c) { if (await run(null, () => API.call('sopReturn', { id, catatan: c }))) Pages.sopDetail(id, true); } else if (c === '') toast('Catatan wajib diisi.', 'error'); });
   on('#b-nonaktif', async () => { if (await confirmBox('SOP tidak akan lagi muncul di checklist pegawai. Lanjutkan?', { danger: true, ok: 'Nyatakan tidak berlaku' })) { if (await run(null, () => API.call('sopDeactivate', { id }))) Pages.sopDetail(id); } });
   on('#b-sahkan', () => {
-    const m = modal({ title: 'Sahkan SOP', body: `<p>SOP <b>${esc(s.judul)}</b> versi ${draf.no_versi} akan disahkan, diberi nomor, dibuatkan PDF resmi, dan dikirim sebagai notifikasi kepada pelaksana.</p>
+    const m = modal({ title: 'Sahkan SOP', body: `<p>SOP <b>${esc(s.judul)}</b> versi ${draf.no_versi} akan disahkan atas nama <b>Ketua Yayasan Nufais Ishlahul Fikri</b>, diberi nomor, dibuatkan PDF resmi bertanda tangan dan berstempel yayasan, lalu diberitahukan kepada pelaksana.</p>
       <div class="form mt">${field('Berlaku mulai', `<input type="date" id="tb" value="${todayISO()}">`)}${field('Catatan (opsional)', '<input type="text" id="cs">')}</div>`,
       foot: `<button class="btn btn-ghost" data-close>Batal</button><button class="btn btn-gold" id="ok-s">${ic('verified')} Sahkan</button>` });
     $('#ok-s', m).onclick = async e => { if (await run(e.target, () => API.call('sopApprove', { id, tgl_berlaku: $('#tb', m).value, catatan: $('#cs', m).value }))) { m.close(); Pages.sopDetail(id); } };
