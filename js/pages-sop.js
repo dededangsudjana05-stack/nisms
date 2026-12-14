@@ -42,8 +42,13 @@ Pages.sopEdit = async function (id) {
   const peg = (await API.call('pegawaiList', { unit_id: sop.unit_id })).items;
   const sas = String(sop.sasaran_roles || '').split(',');
   $('#view').innerHTML = pageHead('Mutu & SOP', id ? 'Ubah Draf SOP' : 'Buat SOP Baru', id ? esc(sop.nomor || 'Belum bernomor') : 'Gunakan AI untuk membuat draf, lalu sesuaikan', `<a class="btn btn-ghost" href="#/sop${id ? '/' + id : ''}">${ic('arrow_back')} Batal</a>`) + `
+  ${id ? '' : `<div class="card mb" style="border:1px dashed var(--navy)"><div class="card-body">
+    <div class="row between wrap" style="gap:10px"><div><h3 class="row" style="gap:8px">${ic('upload_file', 'fill')} Sudah punya SOP di Word?</h3><p class="small muted" style="margin:4px 0 0">Unggah file Word (.docx) atau PDF. Isinya dipindahkan otomatis ke kolom-kolom di bawah <b>tanpa mengubah kata-kata Anda</b>, lalu bisa ditambah dan diedit. Pilih beberapa file sekaligus untuk membuat banyak draf SOP.</p></div>
+      <div class="row" style="gap:8px"><label class="btn btn-navy" style="cursor:pointer">${ic('upload')} Pilih file Word / PDF<input type="file" id="imp-file" accept=".docx,.doc,.pdf,.txt" multiple hidden></label><button type="button" class="btn btn-ghost btn-sm" id="imp-paste">${ic('content_paste')} Tempel teks</button></div></div>
+    <div id="imp-paste-box" class="mt" hidden>${field('Tempel seluruh isi SOP di sini', '<textarea id="imp-teks" rows="8" placeholder="Salin semua isi SOP dari Word (Cmd+A, Cmd+C), lalu tempel di sini"></textarea>')}<button type="button" class="btn btn-navy btn-sm mt" id="imp-teks-go">${ic('input')} Pindahkan ke formulir</button></div>
+    <div id="imp-prog" class="small mt" hidden></div></div></div>`}
   <div class="card mb" style="border:1px dashed var(--gold);background:linear-gradient(90deg,rgba(253,187,45,.08),transparent)"><div class="card-body">
-    <div class="row between"><div><h3 class="row" style="gap:8px">${ic('auto_awesome', 'fill')} Buatkan draf dengan AI</h3><p class="small muted" style="margin:4px 0 0">Isi judul di bawah, tambahkan keterangan singkat, lalu klik tombol. Hasil AI tetap dapat diedit sebelum diajukan.</p></div></div>
+    <div class="row between"><div><h3 class="row" style="gap:8px">${ic('auto_awesome', 'fill')} Atau buatkan draf baru dengan AI</h3><p class="small muted" style="margin:4px 0 0">Isi judul di bawah, tambahkan keterangan singkat, lalu klik tombol. Hasil AI tetap dapat diedit sebelum diajukan.</p></div></div>
     <div class="form g3 mt">${field('Tujuan singkat', '<input type="text" id="ai-tujuan" placeholder="mis. Menjamin murid disambut dengan adab Islami">')}${field('Pelaksana', '<input type="text" id="ai-pelaksana" placeholder="mis. Guru piket, wali kelas">')}${field('Catatan khusus', '<input type="text" id="ai-catatan" placeholder="mis. Dimulai pukul 06.30">')}</div>
     <button class="btn btn-gold mt" id="ai-go">${ic('auto_awesome')} Buatkan Draf SOP</button></div></div>
   <form id="sf"><div class="grid g-2-1">
@@ -90,6 +95,48 @@ Pages.sopEdit = async function (id) {
     steps = r.isi.langkah; drawSteps(); ai = true;
     toast('Draf AI siap. Periksa dan sesuaikan sebelum diajukan.', 'success');
   };
+  // ---- Impor dari Word / PDF / teks ----
+  const isiKeForm = (x, sumber) => {
+    if (x.judul && (!$('[name=judul]').value.trim() || $('[name=judul]').value.trim() !== x.judul)) $('[name=judul]').value = x.judul;
+    if (x.bidang && BIDANG_SOP.includes(x.bidang)) $('[name=bidang]').value = x.bidang;
+    ['tujuan', 'ruang_lingkup', 'definisi', 'pihak_terkait', 'indikator', 'dokumen_terkait', 'referensi'].forEach(k => { const el = $(`[name=${k}]`); if (el) el.value = x[k] || ''; });
+    if (!$('[name=catatan_revisi]').value) $('[name=catatan_revisi]').value = 'Impor dari ' + sumber;
+    steps = x.langkah.length ? x.langkah : steps; drawSteps(); ai = false;
+    toast(`${x.langkah.length} langkah dipindahkan dari ${sumber}. Periksa, lengkapi peran pelaksana & penanggung jawab, lalu simpan.`, 'success', 7000);
+  };
+  const impFile = $('#imp-file');
+  if (impFile) {
+    $('#imp-paste').onclick = () => { $('#imp-paste-box').hidden = !$('#imp-paste-box').hidden; };
+    $('#imp-teks-go').onclick = async e => {
+      const teks = $('#imp-teks').value.trim(); if (!teks) return toast('Tempel isi SOP terlebih dahulu.', 'error');
+      if (steps.length && !await confirmBox('Isi formulir saat ini akan diganti dengan isi teks. Lanjutkan?')) return;
+      const r = await run(e.currentTarget, () => API.call('sopImport', { teks, bidang_list: BIDANG_SOP })); if (r) { isiKeForm(r.isi, 'teks tempelan'); $('#imp-paste-box').hidden = true; }
+    };
+    impFile.onchange = async () => {
+      const files = [...impFile.files]; impFile.value = ''; if (!files.length) return;
+      const prog = $('#imp-prog'); prog.hidden = false;
+      if (files.length === 1) {
+        if (steps.length && !await confirmBox('Isi formulir saat ini akan diganti dengan isi file. Lanjutkan?')) { prog.hidden = true; return; }
+        prog.innerHTML = `${ic('progress_activity')} Membaca <b>${esc(files[0].name)}</b>… (10–30 detik)`;
+        try { const r = await API.call('sopImport', { file: await fileToB64(files[0], { maxMB: 10 }), bidang_list: BIDANG_SOP }); isiKeForm(r.isi, files[0].name); prog.innerHTML = `${ic('check_circle', 'fill')} ${esc(files[0].name)} berhasil dipindahkan.`; }
+        catch (err) { prog.innerHTML = `<span class="txt-red">${ic('error')} ${esc(err.message)}</span>`; }
+        return;
+      }
+      if (!await confirmBox(`Buat ${files.length} draf SOP sekaligus dari file yang dipilih? Setiap file menjadi satu draf yang nanti bisa Anda periksa dan edit satu per satu.`, { ok: 'Buat ' + files.length + ' draf' })) { prog.hidden = true; return; }
+      const hasil = [];
+      for (let i = 0; i < files.length; i++) {
+        const fl = files[i];
+        prog.innerHTML = `${ic('progress_activity')} (${i + 1}/${files.length}) Membaca <b>${esc(fl.name)}</b>…<div class="mt">${hasil.join('<br>')}</div>`;
+        try {
+          const r = await API.call('sopImport', { file: await fileToB64(fl, { maxMB: 10 }), bidang_list: BIDANG_SOP });
+          const x = r.isi, isiBaru = {}; ['tujuan', 'ruang_lingkup', 'definisi', 'pihak_terkait', 'indikator', 'dokumen_terkait', 'referensi'].forEach(k => isiBaru[k] = x[k] || ''); isiBaru.langkah = x.langkah;
+          await API.call('sopSave', { judul: x.judul || fl.name.replace(/\.\w+$/, ''), bidang: BIDANG_SOP.includes(x.bidang) ? x.bidang : 'Umum', unit_id: sop.unit_id, sasaran_roles: [], isi: isiBaru, catatan_revisi: 'Impor dari ' + fl.name, dibuat_ai: false });
+          hasil.push(`${ic('check_circle', 'fill')} ${esc(x.judul || fl.name)} — ${x.langkah.length} langkah`);
+        } catch (err) { hasil.push(`<span class="txt-red">${ic('error')} ${esc(fl.name)}: ${esc(err.message)}</span>`); }
+      }
+      prog.innerHTML = `<b>Selesai.</b> Draf tersimpan di Daftar SOP dengan status Draf.<div class="mt">${hasil.join('<br>')}</div><a class="btn btn-gold btn-sm mt" href="#/sop">${ic('list')} Buka Daftar SOP</a>`;
+    };
+  }
   const save = async (btn, ajukan) => {
     const f = formObj($('#sf'));
     if (!f.judul) return toast('Judul SOP wajib diisi.', 'error');
