@@ -623,3 +623,4 @@ html.dark .bottom-nav a.active { color: var(--gold); }
 .ksp-tbl td { padding: 2px 4px; vertical-align: top; }
 .txt-red { color: #B3261E; }
 .sel-ta { width: auto; min-width: 0; padding: 8px 30px 8px 12px; border-radius: var(--r-full); font-weight: 600; }
+.no-bulat { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 26px; padding: 0 8px; border-radius: 13px; background: var(--navy); color: var(--gold); font: 700 12px var(--f-display); }

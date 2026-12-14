@@ -39,7 +39,9 @@ Pages.sopEdit = async function (id) {
     isi = d.isi || { langkah: [] }; catatan = d.catatan_revisi; ai = d.dibuat_ai === 'Y';
     if (d.status === 'Revisi' && d.catatan_pengesah) setTimeout(() => toast('Catatan Kepala Sekolah: ' + d.catatan_pengesah, 'info', 9000), 300);
   }
-  const peg = (await API.call('pegawaiList', { unit_id: sop.unit_id })).items;
+  const [peg, rmb] = await Promise.all([API.call('pegawaiList', { unit_id: sop.unit_id }).then(x => x.items), API.call('rombelList', { unit_id: sop.unit_id }).then(x => x.items).catch(() => [])]);
+  const selPeg = String(sop.sasaran_pegawai || '').split(',').filter(Boolean);
+  const kls = String(sop.sasaran_rombel || 'SEMUA'), klsMode = kls === 'SEMUA' || kls === 'TIDAK' ? kls : 'PILIH', klsSel = klsMode === 'PILIH' ? kls.split(',') : [];
   const sas = String(sop.sasaran_roles || '').split(',');
   $('#view').innerHTML = pageHead('Mutu & SOP', id ? 'Ubah Draf SOP' : 'Buat SOP Baru', id ? esc(sop.nomor || 'Belum bernomor') : 'Gunakan AI untuk membuat draf, lalu sesuaikan', `<a class="btn btn-ghost" href="#/sop${id ? '/' + id : ''}">${ic('arrow_back')} Batal</a>`) + `
   ${id ? '' : `<div class="card mb" style="border:1px dashed var(--navy)"><div class="card-body">
@@ -53,20 +55,28 @@ Pages.sopEdit = async function (id) {
     <button class="btn btn-gold mt" id="ai-go">${ic('auto_awesome')} Buatkan Draf SOP</button></div></div>
   <form id="sf"><div class="grid g-2-1">
     <div class="stack">
-      <div class="card card-pad"><div class="form g2">
-        ${field('Judul SOP *', `<input type="text" name="judul" required value="${esc(sop.judul)}" placeholder="SOP Penyambutan Murid Pagi">`, '', 'full')}
-        ${field('Bidang', `<select name="bidang">${opt(BIDANG_SOP, sop.bidang)}</select>`)}
-        ${field('Penanggung jawab', `<select name="penanggung_jawab_id">${opt(peg, sop.penanggung_jawab_id, 'id', 'nama', '— pilih —')}</select>`)}
+      <div class="card card-pad"><div class="row mb" style="gap:8px"><span class="no-bulat">1–3</span><h3>Identitas SOP</h3></div><div class="form g2">
+        ${field('1. Judul SOP *', `<input type="text" name="judul" required value="${esc(sop.judul)}" placeholder="SOP Penyambutan Murid Pagi">`, '', 'full')}
+        ${field('2. Bidang', `<select name="bidang">${opt(BIDANG_SOP, sop.bidang)}</select>`)}
+        ${field('3. Penanggung jawab (PJ)', `<select name="penanggung_jawab_id">${opt(peg, sop.penanggung_jawab_id, 'id', 'nama', '— pilih —')}</select>`)}
         ${S.units.length > 1 && !id ? field('Unit', `<select name="unit_id">${opt(S.units, sop.unit_id)}</select>`) : `<input type="hidden" name="unit_id" value="${esc(sop.unit_id)}">`}
-        ${field('Wajib dilaksanakan oleh', `<div class="chips-select">${['GR', 'WK', 'STF', 'KS', 'KOR_KURNAS', 'KOR_QURAN', 'KOR_ADAB', 'KEU'].map(r => `<label><input type="checkbox" name="sasaran_roles" data-multi value="${r}" ${sas.includes(r) ? 'checked' : ''}>${ROLE_NAMA[r]}</label>`).join('')}</div>`, 'Peran ini akan mendapat checklist pelaksanaan.', 'full')}
       </div></div>
-      <div class="card card-pad"><h3 class="mb">Isi SOP</h3><div class="form">
-        ${[['tujuan', 'Tujuan'], ['ruang_lingkup', 'Ruang lingkup'], ['definisi', 'Definisi'], ['pihak_terkait', 'Pihak terkait']].map(x => field(x[1], `<textarea name="${x[0]}" style="min-height:64px">${esc(isi[x[0]] || '')}</textarea>`)).join('')}
+      <div class="card card-pad"><div class="row mb" style="gap:8px"><span class="no-bulat">4–5</span><h3>Tujuan &amp; Ruang Lingkup</h3></div><div class="form">
+        ${field('4. Tujuan', `<textarea name="tujuan" style="min-height:70px">${esc(isi.tujuan || '')}</textarea>`)}
+        ${field('5. Ruang lingkup', `<textarea name="ruang_lingkup" style="min-height:70px">${esc(isi.ruang_lingkup || '')}</textarea>`)}
       </div></div>
-      <div class="card"><div class="card-head"><h3>${ic('format_list_numbered', 'fill')} Langkah-langkah</h3><button type="button" class="btn btn-sm btn-outline" id="add-step">${ic('add')} Langkah</button></div>
+      <div class="card"><div class="card-head"><h3 class="row" style="gap:8px"><span class="no-bulat">6</span> Langkah-langkah</h3><button type="button" class="btn btn-sm btn-outline" id="add-step">${ic('add')} Langkah</button></div>
         <div class="card-body"><div class="small muted mb hide-m" style="display:grid;grid-template-columns:30px 1fr 150px 130px 92px 36px;gap:8px"><span></span><span>Uraian langkah</span><span>Pelaksana</span><span>Frekuensi</span><span>Bukti</span><span></span></div><div id="steps"></div></div></div>
-      <div class="card card-pad"><div class="form">${[['indikator', 'Indikator keberhasilan'], ['dokumen_terkait', 'Dokumen / formulir terkait'], ['referensi', 'Referensi']].map(x => field(x[1], `<textarea name="${x[0]}" style="min-height:60px">${esc(isi[x[0]] || '')}</textarea>`)).join('')}
-        ${field('Catatan versi / revisi', `<input type="text" name="catatan_revisi" value="${esc(catatan)}" placeholder="mis. Versi awal">`)}</div></div>
+      <div class="card card-pad"><div class="row mb" style="gap:8px"><span class="no-bulat">7</span><h3>Berlaku untuk</h3></div>
+        <div class="form">
+          ${field('Untuk murid', `<div class="chips-select" id="kls-mode">${[['SEMUA', 'Semua kelas'], ['PILIH', 'Kelas tertentu'], ['TIDAK', 'Tidak terkait murid']].map(x => `<label><input type="radio" name="kls_mode" value="${x[0]}" ${klsMode === x[0] ? 'checked' : ''}>${x[1]}</label>`).join('')}</div>
+            <div class="chips-select mt" id="kls-list" ${klsMode === 'PILIH' ? '' : 'hidden'}>${rmb.length ? rmb.map(r => `<label><input type="checkbox" name="kls" data-multi value="${r.id}" ${klsSel.includes(r.id) ? 'checked' : ''}>Kelas ${esc(r.nama_kelas)}</label>`).join('') : '<span class="small muted">Belum ada rombel tahun ajaran ini. Buat dulu di menu Rombel Kelas.</span>'}</div>`, 'Jika memilih kelas tertentu dan mencentang Wali Kelas di bawah, checklist hanya untuk wali & pendamping kelas tersebut.')}
+          ${field('Dilaksanakan oleh (peran)', `<div class="chips-select">${['GR', 'WK', 'STF', 'KS', 'KOR_KURNAS', 'KOR_QURAN', 'KOR_ADAB', 'KEU'].map(r => `<label><input type="checkbox" name="sasaran_roles" data-multi value="${r}" ${sas.includes(r) ? 'checked' : ''}>${ROLE_NAMA[r]}</label>`).join('')}</div>`, 'Semua pegawai dengan peran ini mendapat checklist di Tugas SOP Saya.')}
+          ${field('Atau guru / pegawai tertentu', `<div class="chips-select" style="max-height:180px;overflow:auto">${peg.filter(p => p.aktif !== 'N').map(p => `<label><input type="checkbox" name="sasaran_pegawai" data-multi value="${p.id}" ${selPeg.includes(p.id) ? 'checked' : ''}>${esc(p.nama)}</label>`).join('')}</div>`, 'Opsional. Dipakai bila SOP hanya untuk orang tertentu, mis. guru piket atau guru tahfidz.')}
+        </div></div>
+      <details class="card card-pad"><summary style="cursor:pointer;font-weight:600">Tambahan (opsional): definisi, pihak terkait, indikator, dokumen, referensi</summary><div class="form mt">
+        ${[['definisi', 'Definisi'], ['pihak_terkait', 'Pihak terkait'], ['indikator', 'Indikator keberhasilan'], ['dokumen_terkait', 'Dokumen / formulir terkait'], ['referensi', 'Referensi']].map(x => field(x[1], `<textarea name="${x[0]}" style="min-height:60px">${esc(isi[x[0]] || '')}</textarea>`)).join('')}
+        ${field('Catatan versi / revisi', `<input type="text" name="catatan_revisi" value="${esc(catatan)}" placeholder="mis. Versi awal">`)}</div></details>
     </div>
     <div class="stack"><div class="card card-pad" style="position:sticky;top:84px"><span class="eyebrow">Alur pengesahan</span>
       <ul class="timeline mt"><li class="on"><b>Draf</b><div class="small muted">Disusun guru, koordinator, atau Kepsek</div></li><li><b>Diajukan</b><div class="small muted">Diperiksa Kepala Sekolah</div></li><li><b>Diperiksa</b><div class="small muted">Menunggu pengesahan Ketua Yayasan</div></li><li><b>Disahkan</b><div class="small muted">Ditandatangani Yayasan, bernomor, checklist aktif</div></li></ul>
@@ -137,14 +147,18 @@ Pages.sopEdit = async function (id) {
       prog.innerHTML = `<b>Selesai.</b> Draf tersimpan di Daftar SOP dengan status Draf.<div class="mt">${hasil.join('<br>')}</div><a class="btn btn-gold btn-sm mt" href="#/sop">${ic('list')} Buka Daftar SOP</a>`;
     };
   }
+  $$('[name=kls_mode]').forEach(r => r.onchange = () => { $('#kls-list').hidden = r.value !== 'PILIH' || !r.checked; });
   const save = async (btn, ajukan) => {
     const f = formObj($('#sf'));
+    const km = ($('[name=kls_mode]:checked') || {}).value || 'SEMUA';
+    if (km === 'PILIH' && !(f.kls || []).length) return toast('Pilih minimal satu kelas, atau pilih "Semua kelas".', 'error');
+    if (!(f.sasaran_roles || []).length && !(f.sasaran_pegawai || []).length) return toast('Pilih siapa yang melaksanakan SOP ini (langkah 7).', 'error');
     if (!f.judul) return toast('Judul SOP wajib diisi.', 'error');
     if (!steps.filter(s => s.uraian).length) return toast('Tambahkan minimal satu langkah.', 'error');
     const isiBaru = {}; ['tujuan', 'ruang_lingkup', 'definisi', 'pihak_terkait', 'indikator', 'dokumen_terkait', 'referensi'].forEach(k => isiBaru[k] = f[k] || '');
     isiBaru.langkah = steps.filter(s => s.uraian);
     const r = await run(btn, async () => {
-      const s = await API.call('sopSave', { id, judul: f.judul, bidang: f.bidang, penanggung_jawab_id: f.penanggung_jawab_id, unit_id: f.unit_id, sasaran_roles: f.sasaran_roles || [], isi: isiBaru, catatan_revisi: f.catatan_revisi, dibuat_ai: ai });
+      const s = await API.call('sopSave', { id, judul: f.judul, bidang: f.bidang, penanggung_jawab_id: f.penanggung_jawab_id, unit_id: f.unit_id, sasaran_roles: f.sasaran_roles || [], sasaran_pegawai: f.sasaran_pegawai || [], sasaran_rombel: km === 'PILIH' ? f.kls : km, isi: isiBaru, catatan_revisi: f.catatan_revisi, dibuat_ai: ai });
       if (ajukan) return API.call('sopSubmit', { id: s.id }).then(x => Object.assign(x, { id: s.id }));
       return s;
     });
@@ -177,7 +191,7 @@ Pages.sopDetail = async function (id, showDraft) {
   (aktif && draf ? `<div class="tabs"><button class="tab ${!showDraft ? 'active' : ''}" id="t-akt">Versi berlaku (v${aktif.no_versi})</button><button class="tab ${showDraft ? 'active' : ''}" id="t-drf">Draf revisi (v${draf.no_versi}) ${badge(draf.status)}</button></div>` : '') +
   `<div class="grid g-2-1"><div class="card card-pad doc">
     <div class="doc-kop"><b style="font:700 16px var(--f-display);color:var(--heading)">STANDAR OPERASIONAL PROSEDUR</b><div style="font:600 18px var(--f-display);margin-top:4px">${esc(s.judul)}</div></div>
-    <dl class="kv mb"><dt>Nomor</dt><dd>${esc(s.nomor || '—')}</dd><dt>Versi</dt><dd>${tampil ? 'v' + tampil.no_versi + ' ' + badge(tampil.status) : '—'}</dd><dt>Penanggung jawab</dt><dd>${esc(s.pj_nama)}</dd><dt>Wajib bagi</dt><dd>${String(s.sasaran_roles || '').split(',').filter(Boolean).map(x => ROLE_NAMA[x] || x).join(', ') || '—'}</dd>${tampil && tampil.tgl_berlaku ? `<dt>Berlaku mulai</dt><dd>${tgl(tampil.tgl_berlaku)}</dd>` : ''}</dl>
+    <dl class="kv mb"><dt>Nomor</dt><dd>${esc(s.nomor || '—')}</dd><dt>Versi</dt><dd>${tampil ? 'v' + tampil.no_versi + ' ' + badge(tampil.status) : '—'}</dd><dt>Penanggung jawab</dt><dd>${esc(s.pj_nama)}</dd><dt>Untuk murid</dt><dd>${esc(s.kelas_label || 'Semua kelas')}</dd><dt>Wajib bagi</dt><dd>${[s.pegawai_label].concat(String(s.sasaran_roles || '').split(',').filter(Boolean).map(x => ROLE_NAMA[x] || x)).filter(Boolean).join(', ') || '—'}</dd>${tampil && tampil.tgl_berlaku ? `<dt>Berlaku mulai</dt><dd>${tgl(tampil.tgl_berlaku)}</dd>` : ''}</dl>
     ${[['Tujuan', 'tujuan'], ['Ruang Lingkup', 'ruang_lingkup'], ['Definisi', 'definisi'], ['Pihak Terkait', 'pihak_terkait']].filter(x => isi[x[1]]).map(x => `<h4>${x[0]}</h4><p>${esc(isi[x[1]])}</p>`).join('')}
     <h4>Langkah-langkah</h4><div class="tbl-wrap"><table class="tbl"><thead><tr><th>No</th><th>Uraian</th><th>Pelaksana</th><th>Frekuensi</th><th>Bukti</th></tr></thead><tbody>${(isi.langkah || []).map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.uraian)}</td><td>${esc(l.pelaksana)}</td><td>${FREK_NAMA[l.frekuensi] || '-'}</td><td>${l.wajib_bukti ? '<span class="badge b-gold">Wajib</span>' : '—'}</td></tr>`).join('')}</tbody></table></div>
     ${[['Indikator Keberhasilan', 'indikator'], ['Dokumen / Formulir Terkait', 'dokumen_terkait'], ['Referensi', 'referensi']].filter(x => isi[x[1]]).map(x => `<h4>${x[0]}</h4><p>${esc(isi[x[1]])}</p>`).join('')}
