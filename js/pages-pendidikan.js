@@ -37,6 +37,8 @@ Pages.dokumen = async function (tab) {
   };
   bindPer();
   const box = $('#dk');
+  S.dokSaya = tab === 'saya';
+  bindHapus(box, tab);
   const unitId = unitParam() !== 'ALL' ? unitParam() : S.user.unit_id;
   const setTaList = l => { if (l && l.join() !== (S.dokTaList || []).join()) { S.dokTaList = l; $('#dk-per').innerHTML = dokPerBar(l); bindPer(); } };
 
@@ -92,8 +94,19 @@ function bindReview(el, tab) {
     if (rv) { const c = await confirmBox('Kembalikan dokumen untuk revisi.', { input: 'Catatan revisi (wajib)', ok: 'Minta revisi' }); if (c) { if (await run(null, () => API.call('dokReview', { id: rv.dataset.rv, status: 'Revisi', catatan: c }))) Pages.dokumen(tab); } }
   });
 }
+const DOK_HAPUS = ['KS', 'KOR_KURNAS', 'KOR_QURAN', 'KOR_ADAB', 'SDM'];
+function dokBisaHapus(x) { return hasRole(...DOK_HAPUS) || (x.pegawai_id === S.user.id && x.status !== 'Disetujui'); }
 function dokAksi(x, admin) {
-  return `<span class="row nowrap" style="gap:4px"><a class="btn btn-sm btn-outline" href="${esc(x.file_url)}" target="_blank" rel="noopener">${ic('open_in_new')} Buka</a>${admin && x.status === 'Diunggah' ? `<button class="btn btn-sm btn-success" data-ok="${x.id}" title="Setujui">${ic('check')}</button><button class="btn btn-sm btn-outline" data-rv="${x.id}" title="Minta revisi">${ic('undo')}</button>` : ''}</span>`;
+  return `<span class="row nowrap" style="gap:4px"><a class="btn btn-sm btn-outline" href="${esc(x.file_url)}" target="_blank" rel="noopener">${ic('open_in_new')} Buka</a>${admin && x.status === 'Diunggah' ? `<button class="btn btn-sm btn-success" data-ok="${x.id}" title="Setujui">${ic('check')}</button><button class="btn btn-sm btn-outline" data-rv="${x.id}" title="Minta revisi">${ic('undo')}</button>` : ''}${dokBisaHapus(x) ? `<button class="btn btn-sm btn-ghost btn-icon" data-hapus="${x.id}" title="Hapus unggahan">${ic('delete')}</button>` : ''}</span>`;
+}
+function bindHapus(el, tab) {
+  el.addEventListener('click', async e => {
+    const b = e.target.closest('[data-hapus]'); if (!b) return;
+    const lain = hasRole(...DOK_HAPUS) && !S.dokSaya;
+    const c = await confirmBox('Hapus unggahan ini? Berkasnya dipindahkan ke Sampah Google Drive dan masih bisa dipulihkan dari sana.', lain ? { input: 'Alasan (opsional, dikirim ke guru)', ok: 'Hapus', danger: true } : { ok: 'Hapus', danger: true });
+    if (c === false || c === null || c === undefined) return;
+    if (await run(b, () => API.call('dokHapus', { id: b.dataset.hapus, alasan: typeof c === 'string' ? c : '' }))) Pages.dokumen(tab);
+  });
 }
 function docCols(admin) {
   return [

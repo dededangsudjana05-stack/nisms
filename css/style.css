@@ -662,3 +662,31 @@ html.dark .seg-b.active { background: var(--gold); color: #1a1a1a; }
 .akr-nar-view { background: var(--surface-high); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
 @media (max-width: 640px) { .akr-body { padding-left: 14px; } .akr-hero { grid-template-columns: 1fr !important; justify-items: start; } }
 .akr-kprog { flex: 1; min-width: 90px; }
+
+/* RKT & Rapat */
+.r { text-align: right; }
+.rkt-tbl tr.grp td { background: var(--surface-high); }
+.rkt-tbl td { vertical-align: top; }
+.rkt-gantt td.c, .rkt-gantt th.c { padding: 6px 2px; min-width: 34px; }
+.g-on { display: block; height: 14px; border-radius: 4px; background: var(--navy); }
+.g-on.done { background: #16A34A; }
+html.dark .g-on { background: var(--gold); }
+.sticky-save { position: sticky; bottom: 12px; display: flex; justify-content: flex-end; z-index: 5; }
+.sticky-save .btn { box-shadow: var(--shadow-md, 0 6px 18px rgba(0,0,0,.18)); }
+#rkt-pbd textarea, #rkt-pbd select { width: 100%; min-width: 110px; }
+#rkt-data input, #nf-kp input { width: 100%; }
+.rp-foto { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.rp-foto figure { margin: 0; position: relative; }
+.rp-foto img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 8px; background: var(--surface-high); display: block; }
+.rp-foto figcaption { font-size: 12px; color: var(--on-variant); margin-top: 2px; }
+.rp-foto [data-fdel] { position: absolute; top: 4px; right: 4px; background: rgba(255,255,255,.85); }
+.dok .r { text-align: right; }
+.dok table.bord.kecil td, .dok table.bord.kecil th { font-size: 9.5pt; padding: 3px 4px; }
+.dok .foto-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin: 6mm 0; }
+.dok .foto-grid figure { margin: 0; break-inside: avoid; }
+.dok .foto-grid img { width: 100%; height: 62mm; object-fit: cover; border: 1px solid #999; }
+.dok .foto-grid figcaption { font-size: 10pt; text-align: center; margin-top: 2mm; }
+.dok table.foto-tbl { width: 100%; border-collapse: separate; border-spacing: 4mm; }
+.dok table.foto-tbl td { width: 50%; vertical-align: top; }
+.dok table.foto-tbl img { width: 100%; height: 60mm; object-fit: cover; border: 1px solid #999; display: block; }
+.dok table.foto-tbl .cap { font-size: 10pt; text-align: center; margin-top: 2mm; }

@@ -14,7 +14,7 @@ const API = (() => {
   };
 
   // Aksi baca yang boleh di-cache
-  const READ = /^(authMe|dashboard|notifList|unitList|settingsGet|logList|pegawaiList|pegawaiGet|rombelList|muridList|sopList|sopGet|sopTasks|sopMonitor|sopEvalList|jenisDokList|dokList|dokMatrix|supIndikator|supJadwalList|supGet|supRekap|supRiwayat|absenHarian|absenRekap|deviceList|jadwalList|raporIndikator|raporList|raporGet|skTemplates|skList|skGet|dokAset|kspGet|kspList|akrGet)$/;
+  const READ = /^(authMe|dashboard|notifList|unitList|settingsGet|logList|pegawaiList|pegawaiGet|rombelList|muridList|sopList|sopGet|sopTasks|sopMonitor|sopEvalList|jenisDokList|dokList|dokMatrix|supIndikator|supJadwalList|supGet|supRekap|supRiwayat|absenHarian|absenRekap|deviceList|jadwalList|raporIndikator|raporList|raporGet|skTemplates|skList|skGet|dokAset|kspGet|kspList|akrGet|rktGet|rapatList|rapatGet)$/;
   const MAX_AGE = 7 * 24 * 3600 * 1000; // data tersimpan di perangkat 7 hari (selalu diperbarui diam-diam saat dibuka)
   const SKEY = 'nisms_cache_v2', RKEY = 'nisms_recent_v2';
   let store = {}, recent = {}, gen = 0;
