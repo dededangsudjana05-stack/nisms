@@ -40,7 +40,8 @@ const NAV = [
   { g: 'Mutu & SOP', items: [
     { r: '/sop', i: 'menu_book', t: 'Daftar SOP' },
     { r: '/sop-monitor', i: 'monitoring', t: 'Monitoring SOP', roles: ['KY', 'SDM', 'PY', 'KS', ...R_KOR] },
-    { r: '/sop-evaluasi', i: 'rule', t: 'Evaluasi & Tindak Lanjut' }
+    { r: '/sop-evaluasi', i: 'rule', t: 'Evaluasi & Tindak Lanjut' },
+    { r: '/akreditasi', i: 'verified', t: 'Persiapan Akreditasi', roles: ['KS', 'KY', 'SDM', 'PY', ...R_KOR] }
   ] },
   { g: 'Pendidikan', items: [
     { r: '/rombel', i: 'groups', t: 'Rombel Kelas', roles: ['WK', 'GR', 'KS', 'SDM', 'KY', 'PY', ...R_KOR] },
@@ -97,6 +98,7 @@ const ROUTES = [
   ['sk/:id', p => Pages.skDetail(p.id)],
   ['ksp', () => Pages.ksp()],
   ['ksp/:doc/:kode', p => Pages.kspBagian(p.doc, p.kode)],
+  ['akreditasi', () => Pages.akreditasi()],
   ['pengaturan', () => Pages.pengaturan()],
   ['cetak/:jenis/:id', p => Pages.cetak(p.jenis, p.id), { bare: true }],
   ['log', () => Pages.log()]

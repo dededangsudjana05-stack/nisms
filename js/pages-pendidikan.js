@@ -4,59 +4,120 @@
 const DOK_ADMIN = ['KS', 'KOR_KURNAS', 'KOR_QURAN', 'KOR_ADAB', 'SDM', 'KY', 'PY'];
 
 /* ---------- DOKUMEN PEMBELAJARAN ---------- */
+const SMT_LABEL = { Ganjil: 'Semester 1 (Ganjil)', Genap: 'Semester 2 (Genap)' };
+function dokPer() {
+  if (!S.dokPer) S.dokPer = { ta: S.periode.tahun_ajaran, smt: S.periode.semester || 'Ganjil' };
+  return S.dokPer;
+}
+function dokPerBar(taList) {
+  const P = dokPer();
+  const list = [...new Set([S.periode.tahun_ajaran, P.ta, ...(taList || [])])].filter(Boolean).sort().reverse();
+  const aktif = P.ta === S.periode.tahun_ajaran && P.smt === S.periode.semester;
+  return `<div class="card card-pad mb per-bar"><div class="row wrap" style="gap:12px;align-items:center">
+    <span class="row" style="gap:6px"><b>${ic('calendar_month')} Tahun Ajaran</b><select id="dk-ta" class="sel-ta" aria-label="Tahun ajaran">${list.map(x => `<option ${x === P.ta ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></span>
+    <div class="seg" role="tablist" aria-label="Semester">${['Ganjil', 'Genap'].map(x => `<button class="seg-b ${x === P.smt ? 'active' : ''}" data-smt="${x}" role="tab" aria-selected="${x === P.smt}">${SMT_LABEL[x]}</button>`).join('')}</div>
+    ${aktif ? '<span class="badge b-green">Semester berjalan</span>' : '<span class="badge b-gold">Arsip / bukan semester berjalan</span>'}</div></div>`;
+}
+
 Pages.dokumen = async function (tab) {
   const admin = hasRole(DOK_ADMIN), guru = hasRole('GR', 'WK');
-  tab = tab || (admin ? 'matriks' : 'saya');
+  tab = tab || S.dokTab || (admin ? 'matriks' : 'saya');
+  S.dokTab = tab;
+  const P = dokPer(), per = { tahun_ajaran: P.ta, semester: P.smt };
   const tabs = [];
   if (guru) tabs.push(['saya', 'Dokumen Saya']);
-  if (admin) tabs.push(['matriks', 'Matriks Kelengkapan'], ['periksa', 'Perlu Diperiksa'], ['semua', 'Semua Dokumen']);
-  $('#view').innerHTML = pageHead('Pendidikan', 'Dokumen Pembelajaran', `Prota, promes, modul ajar & administrasi lain · ${esc(S.periode.tahun_ajaran)} ${esc(S.periode.semester)}`) +
-    `<div class="tabs">${tabs.map(t => `<button class="tab ${t[0] === tab ? 'active' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('')}</div><div id="dk">${skeleton(2)}</div>`;
+  if (admin) tabs.push(['matriks', 'Matriks Kelengkapan'], ['nilai', 'Nilai Ulangan TP'], ['periksa', 'Perlu Diperiksa'], ['semua', 'Semua Dokumen']);
+  if (!tabs.some(t => t[0] === tab)) tab = S.dokTab = tabs[0][0];
+  $('#view').innerHTML = pageHead('Pendidikan', 'Dokumen Pembelajaran', `Prota, promes, modul ajar, nilai ulangan TP & administrasi lain · ${esc(P.ta)} ${esc(SMT_LABEL[P.smt])}`) +
+    `<div id="dk-per">${dokPerBar(S.dokTaList)}</div><div class="tabs">${tabs.map(t => `<button class="tab ${t[0] === tab ? 'active' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('')}</div><div id="dk">${skeleton(2)}</div>`;
   $$('.tab').forEach(b => b.onclick = () => Pages.dokumen(b.dataset.t));
+  const bindPer = () => {
+    $('#dk-ta').onchange = e => { S.dokPer = { ta: e.target.value, smt: dokPer().smt }; Pages.dokumen(tab); };
+    $$('[data-smt]').forEach(b => b.onclick = () => { S.dokPer = { ta: dokPer().ta, smt: b.dataset.smt }; Pages.dokumen(tab); });
+  };
+  bindPer();
   const box = $('#dk');
   const unitId = unitParam() !== 'ALL' ? unitParam() : S.user.unit_id;
+  const setTaList = l => { if (l && l.join() !== (S.dokTaList || []).join()) { S.dokTaList = l; $('#dk-per').innerHTML = dokPerBar(l); bindPer(); } };
 
   if (tab === 'saya') {
-    const [jd, mx, mine] = await Promise.all([API.call('jenisDokList', { unit_id: S.user.unit_id }), API.call('dokMatrix', { unit_id: S.user.unit_id }), API.call('dokList', { unit_id: S.user.unit_id, pegawai_id: S.user.id })]);
+    const [jd, mx, mine] = await Promise.all([API.call('jenisDokList', { unit_id: S.user.unit_id }), API.call('dokMatrix', Object.assign({ unit_id: S.user.unit_id }, per)), API.call('dokList', Object.assign({ unit_id: S.user.unit_id, pegawai_id: S.user.id }, per))]);
+    setTaList(mx.tahun_list);
     const row = mx.rows.find(x => x.pegawai_id === S.user.id) || { cells: {}, persen: null };
     const myDocs = mine.items.filter(x => x.pegawai_id === S.user.id);
-    box.innerHTML = `<div class="card card-pad mb"><div class="row between"><div><b>Kelengkapan dokumen Anda</b><div class="small muted">Dokumen dibuat di aplikasi terpisah, lalu unggah hasilnya di sini.</div></div><b style="font:700 24px var(--f-display);color:var(--heading)">${pct(row.persen)}</b></div><div class="mt">${progress(row.persen)}</div></div>
-      <div class="modgrid mb">${jd.items.filter(j => row.cells[j.id] !== 'NA').map(j => { const st = row.cells[j.id] || 'Belum'; return `<div class="modcard"><span class="ic">${ic(st === 'Disetujui' ? 'task' : st === 'Revisi' ? 'edit_note' : st === 'Diunggah' ? 'hourglass_top' : 'upload_file')}</span><div style="flex:1"><h4>${esc(j.nama)}</h4><p>${j.tenggat ? 'Tenggat ' + tgl(j.tenggat) : 'Tanpa tenggat'}</p><div class="row mt" style="gap:6px">${badge(st)}<button class="btn btn-sm btn-gold" data-up="${j.id}">${ic('upload')} Unggah</button></div></div></div>`; }).join('')}</div>
-      <div class="card"><div class="card-head"><h3>${ic('history', 'fill')} Riwayat Unggahan Saya</h3></div><div id="my-t"></div></div>`;
-    dataTable($('#my-t'), { rows: myDocs, exportName: 'dokumen-saya', columns: docCols(false) });
-    $$('[data-up]').forEach(b => b.onclick = () => uploadDok(jd.items, b.dataset.up));
+    const tpJ = jd.items.find(j => j.kode === 'NILAI_TP');
+    const biasa = jd.items.filter(j => j.kode !== 'NILAI_TP' && row.cells[j.id] !== 'NA');
+    const tpDocs = tpJ ? myDocs.filter(x => x.jenis_id === tpJ.id) : [];
+    const tpUnik = [...new Set(tpDocs.map(x => [x.mapel, x.kelas, x.tp_no].join('|')))].length;
+    const tpCard = tpJ && row.cells[tpJ.id] !== 'NA' ? `<div class="modcard modcard-tp"><span class="ic">${ic('grading')}</span><div style="flex:1"><h4>Unggah Nilai Ulangan TP</h4><p>Rekap nilai ulangan per Tujuan Pembelajaran. Unggah satu berkas untuk setiap TP.</p>
+      <div class="row mt wrap" style="gap:6px"><span class="badge ${tpUnik ? 'b-blue' : 'b-gray'}">${tpUnik} TP terunggah</span><button class="btn btn-sm btn-gold" id="up-tp">${ic('upload')} Unggah Nilai</button></div></div></div>` : '';
+    box.innerHTML = `<div class="card card-pad mb"><div class="row between"><div><b>Kelengkapan dokumen Anda · ${esc(SMT_LABEL[P.smt])}</b><div class="small muted">Dokumen dibuat di aplikasi terpisah, lalu unggah hasilnya di sini.</div></div><b style="font:700 24px var(--f-display);color:var(--heading)">${pct(row.persen)}</b></div><div class="mt">${progress(row.persen)}</div></div>
+      <div class="modgrid mb">${tpCard}${biasa.map(j => { const st = row.cells[j.id] || 'Belum'; return `<div class="modcard"><span class="ic">${ic(st === 'Disetujui' ? 'task' : st === 'Revisi' ? 'edit_note' : st === 'Diunggah' ? 'hourglass_top' : 'upload_file')}</span><div style="flex:1"><h4>${esc(j.nama)}</h4><p>${j.tenggat ? 'Tenggat ' + tgl(j.tenggat) : 'Tanpa tenggat'}</p><div class="row mt" style="gap:6px">${badge(st)}<button class="btn btn-sm btn-gold" data-up="${j.id}">${ic('upload')} Unggah</button></div></div></div>`; }).join('')}</div>
+      ${tpDocs.length ? `<div class="card mb"><div class="card-head"><h3>${ic('grading', 'fill')} Nilai Ulangan TP Saya</h3></div><div id="tp-t"></div></div>` : ''}
+      <div class="card"><div class="card-head"><h3>${ic('history', 'fill')} Riwayat Unggahan Saya · ${esc(SMT_LABEL[P.smt])}</h3></div><div id="my-t"></div></div>`;
+    if (tpDocs.length) dataTable($('#tp-t'), { rows: tpDocs, exportName: 'nilai-tp-saya', columns: tpCols(false) });
+    dataTable($('#my-t'), { rows: myDocs.filter(x => !tpJ || x.jenis_id !== tpJ.id), exportName: 'dokumen-saya', empty: 'Belum ada unggahan di semester ini.', columns: docCols(false) });
+    $$('[data-up]').forEach(b => b.onclick = () => uploadDok(jd.items.filter(j => j.kode !== 'NILAI_TP'), b.dataset.up));
+    const ut = $('#up-tp'); if (ut) ut.onclick = () => uploadNilaiTp(tpJ, tpDocs);
   }
   if (tab === 'matriks') {
-    const mx = await API.call('dokMatrix', { unit_id: unitId });
+    const mx = await API.call('dokMatrix', Object.assign({ unit_id: unitId }, per));
+    setTaList(mx.tahun_list);
     const R = mx.ringkas;
     box.innerHTML = `<div class="grid g4 mb">${statCard('task', pct(R.persen), 'Dokumen disetujui', 'green', progress(R.persen))}${statCard('cloud_upload', pct(R.persen_unggah), 'Sudah diunggah', '', progress(R.persen_unggah, 'navy'))}${statCard('description', R.wajib, 'Total dokumen wajib')}${statCard('group', mx.rows.length, 'Guru')}</div>
-      <div class="card"><div class="card-head"><h3>${ic('grid_view', 'fill')} Matriks Guru × Dokumen</h3><div class="row small">${['Disetujui', 'Diunggah', 'Revisi', 'Belum'].map(s => `<span class="row" style="gap:4px"><span class="cell-st ${s}" style="width:16px;height:16px"></span>${s}</span>`).join('')}</div></div>
+      <div class="card"><div class="card-head"><h3>${ic('grid_view', 'fill')} Matriks Guru × Dokumen · ${esc(SMT_LABEL[P.smt])}</h3><div class="row small">${['Disetujui', 'Diunggah', 'Revisi', 'Belum'].map(s => `<span class="row" style="gap:4px"><span class="cell-st ${s}" style="width:16px;height:16px"></span>${s}</span>`).join('')}</div></div>
       <div class="tbl-wrap"><table class="tbl matrix"><thead><tr><th>Guru</th>${mx.jenis.map(j => `<th class="center">${esc(j.nama)}</th>`).join('')}<th>Kelengkapan</th></tr></thead><tbody>
       ${mx.rows.map(r => `<tr><td><b>${esc(r.nama)}</b></td>${mx.jenis.map(j => { const s = r.cells[j.id]; return `<td class="c"><span class="cell-st ${s}" title="${s}">${ic(s === 'Disetujui' ? 'check' : s === 'Diunggah' ? 'schedule' : s === 'Revisi' ? 'edit' : s === 'NA' ? 'remove' : 'close')}</span></td>`; }).join('')}<td style="min-width:130px">${progress(r.persen)}<span class="small">${pct(r.persen)}</span></td></tr>`).join('') || `<tr><td colspan="${mx.jenis.length + 2}">${emptyState('group_off', 'Belum ada guru di unit ini')}</td></tr>`}
       </tbody></table></div></div>`;
   }
+  if (tab === 'nilai') {
+    const [jd, r] = await Promise.all([API.call('jenisDokList', { unit_id: unitId }), API.call('dokList', Object.assign({ unit_id: unitId }, per))]);
+    const tpJ = jd.items.find(j => j.kode === 'NILAI_TP');
+    const rows = tpJ ? r.items.filter(x => x.jenis_id === tpJ.id) : [];
+    box.innerHTML = `<div class="card" id="tp-t"></div>`;
+    dataTable($('#tp-t'), { rows, exportName: 'nilai-ulangan-tp', empty: 'Belum ada nilai ulangan TP di semester ini.', filters: [{ key: 'status', label: 'Semua status', options: ['Diunggah', 'Disetujui', 'Revisi'].map(x => ({ v: x, l: x })) }], columns: tpCols(true) });
+    bindReview($('#tp-t'), tab);
+  }
   if (tab === 'periksa' || tab === 'semua') {
-    const r = await API.call('dokList', { unit_id: unitId, status: tab === 'periksa' ? 'Diunggah' : '' });
+    const r = await API.call('dokList', Object.assign({ unit_id: unitId, status: tab === 'periksa' ? 'Diunggah' : '' }, per));
     box.innerHTML = `<div class="card" id="dk-t"></div>`;
-    dataTable($('#dk-t'), { rows: r.items, exportName: 'dokumen-pembelajaran', empty: tab === 'periksa' ? 'Tidak ada dokumen yang menunggu pemeriksaan.' : 'Belum ada dokumen.', filters: tab === 'semua' ? [{ key: 'status', label: 'Semua status', options: ['Diunggah', 'Disetujui', 'Revisi'].map(x => ({ v: x, l: x })) }] : [], columns: docCols(true) });
-    $('#dk-t').addEventListener('click', async e => {
-      const ok = e.target.closest('[data-ok]'), rv = e.target.closest('[data-rv]');
-      if (ok && await run(ok, () => API.call('dokReview', { id: ok.dataset.ok, status: 'Disetujui' }))) Pages.dokumen(tab);
-      if (rv) { const c = await confirmBox('Kembalikan dokumen untuk revisi.', { input: 'Catatan revisi (wajib)', ok: 'Minta revisi' }); if (c) { if (await run(null, () => API.call('dokReview', { id: rv.dataset.rv, status: 'Revisi', catatan: c }))) Pages.dokumen(tab); } }
-    });
+    dataTable($('#dk-t'), { rows: r.items, exportName: 'dokumen-pembelajaran', empty: tab === 'periksa' ? 'Tidak ada dokumen yang menunggu pemeriksaan di semester ini.' : 'Belum ada dokumen di semester ini.', filters: tab === 'semua' ? [{ key: 'status', label: 'Semua status', options: ['Diunggah', 'Disetujui', 'Revisi'].map(x => ({ v: x, l: x })) }] : [], columns: docCols(true) });
+    bindReview($('#dk-t'), tab);
   }
 };
+function bindReview(el, tab) {
+  el.addEventListener('click', async e => {
+    const ok = e.target.closest('[data-ok]'), rv = e.target.closest('[data-rv]');
+    if (ok && await run(ok, () => API.call('dokReview', { id: ok.dataset.ok, status: 'Disetujui' }))) Pages.dokumen(tab);
+    if (rv) { const c = await confirmBox('Kembalikan dokumen untuk revisi.', { input: 'Catatan revisi (wajib)', ok: 'Minta revisi' }); if (c) { if (await run(null, () => API.call('dokReview', { id: rv.dataset.rv, status: 'Revisi', catatan: c }))) Pages.dokumen(tab); } }
+  });
+}
+function dokAksi(x, admin) {
+  return `<span class="row nowrap" style="gap:4px"><a class="btn btn-sm btn-outline" href="${esc(x.file_url)}" target="_blank" rel="noopener">${ic('open_in_new')} Buka</a>${admin && x.status === 'Diunggah' ? `<button class="btn btn-sm btn-success" data-ok="${x.id}" title="Setujui">${ic('check')}</button><button class="btn btn-sm btn-outline" data-rv="${x.id}" title="Minta revisi">${ic('undo')}</button>` : ''}</span>`;
+}
 function docCols(admin) {
   return [
     ...(admin ? [{ key: 'pegawai_nama', label: 'Guru' }] : []),
-    { key: 'jenis_nama', label: 'Dokumen', render: x => `<b>${esc(x.jenis_nama)}</b> <span class="badge b-gray">v${esc(x.versi)}</span><span class="sub">${esc([x.mapel, x.kelas].filter(Boolean).join(' · ') || '-')}</span>` },
+    { key: 'jenis_nama', label: 'Dokumen', render: x => `<b>${esc(x.jenis_nama)}</b> <span class="badge b-gray">v${esc(x.versi)}</span><span class="sub">${esc([x.mapel, x.kelas, x.tp_no ? 'TP ' + x.tp_no : ''].filter(Boolean).join(' · ') || '-')}</span>` },
     { key: 'created_at', label: 'Diunggah', render: x => tgl(x.created_at, true) },
     { key: 'status', label: 'Status', render: x => badge(x.status) + (x.catatan ? `<span class="sub">${esc(x.catatan)}</span>` : '') },
-    { key: 'f', label: '', noExport: true, render: x => `<span class="row nowrap" style="gap:4px"><a class="btn btn-sm btn-outline" href="${esc(x.file_url)}" target="_blank" rel="noopener">${ic('open_in_new')} Buka</a>${admin && x.status === 'Diunggah' ? `<button class="btn btn-sm btn-success" data-ok="${x.id}">${ic('check')}</button><button class="btn btn-sm btn-outline" data-rv="${x.id}">${ic('undo')}</button>` : ''}</span>` }
+    { key: 'f', label: '', noExport: true, render: x => dokAksi(x, admin) }
   ];
 }
+function tpCols(admin) {
+  return [
+    ...(admin ? [{ key: 'pegawai_nama', label: 'Guru' }] : []),
+    { key: 'mapel', label: 'Mapel · Kelas', render: x => `<b>${esc(x.mapel || '-')}</b><span class="sub">Kelas ${esc(x.kelas || '-')}</span>` },
+    { key: 'tp_no', label: 'TP', render: x => `<b>TP ${esc(x.tp_no || '-')}</b> <span class="badge b-gray">v${esc(x.versi)}</span>${x.tp_judul ? `<span class="sub">${esc(x.tp_judul)}</span>` : ''}` },
+    { key: 'tgl_ulangan', label: 'Tgl ulangan', render: x => x.tgl_ulangan ? tgl(x.tgl_ulangan) : '—' },
+    { key: 'status', label: 'Status', render: x => badge(x.status) + (x.catatan ? `<span class="sub">${esc(x.catatan)}</span>` : '') },
+    { key: 'f', label: '', noExport: true, render: x => dokAksi(x, admin) }
+  ];
+}
+function perNote() { const P = dokPer(); return `<div class="small muted full">${ic('info')} Disimpan ke <b>${esc(P.ta)} · ${esc(SMT_LABEL[P.smt])}</b>. Ganti semester di bagian atas halaman bila perlu.</div>`; }
 function uploadDok(jenis, jenisId) {
   const m = modal({ title: 'Unggah Dokumen Pembelajaran', body: `<form class="form g2" id="uf">
+    ${perNote()}
     ${field('Jenis dokumen', `<select name="jenis_id">${opt(jenis, jenisId)}</select>`, '', 'full')}
     ${field('Mata pelajaran', '<input type="text" name="mapel" placeholder="mis. Matematika">')}${field('Kelas', '<input type="text" name="kelas" placeholder="mis. 1A">')}
     ${field('Berkas *', '<input type="file" id="uf-f" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/*">', 'PDF/Word/Excel, maks 5 MB. Unggahan ulang tersimpan sebagai versi baru.', 'full')}
@@ -64,7 +125,25 @@ function uploadDok(jenis, jenisId) {
   $('#uf-ok', m).onclick = async e => {
     const f = $('#uf-f', m).files[0]; if (!f) return toast('Pilih berkas.', 'error');
     const file = await fileToB64(f).catch(x => { toast(x.message, 'error'); return null; }); if (!file) return;
-    const d = formObj($('#uf', m)); d.file = file;
+    const d = formObj($('#uf', m)); d.file = file; d.tahun_ajaran = dokPer().ta; d.semester = dokPer().smt;
+    if (await run(e.target, () => API.call('dokUpload', d))) { m.close(); Pages.dokumen('saya'); }
+  };
+}
+function uploadNilaiTp(jenis, prev) {
+  const last = (prev || [])[0] || {};
+  const m = modal({ title: 'Unggah Nilai Ulangan TP', body: `<form class="form g2" id="tf">
+    ${perNote()}
+    ${field('Mata pelajaran *', `<input type="text" name="mapel" value="${esc(last.mapel || '')}" placeholder="mis. Matematika">`)}${field('Kelas *', `<input type="text" name="kelas" value="${esc(last.kelas || '')}" placeholder="mis. 1A">`)}
+    ${field('Nomor TP *', '<input type="text" name="tp_no" placeholder="mis. 1 atau 1.2">')}${field('Tanggal ulangan', `<input type="date" name="tgl_ulangan" value="${esc(todayISO())}">`)}
+    ${field('Rumusan TP', '<textarea name="tp_judul" style="min-height:60px" placeholder="mis. Murid mampu membilang benda sampai 20"></textarea>', '', 'full')}
+    ${field('Berkas nilai *', '<input type="file" id="tf-f" accept=".xls,.xlsx,.csv,.pdf,.doc,.docx,image/*">', 'Excel/PDF/foto daftar nilai, maks 5 MB. Unggah ulang TP yang sama tersimpan sebagai versi baru.', 'full')}
+    ${field('Catatan', '<input type="text" name="catatan" placeholder="mis. 3 murid remedial">', '', 'full')}</form>`, foot: `<button class="btn btn-ghost" data-close>Batal</button><button class="btn btn-gold" id="tf-ok">${ic('upload')} Unggah Nilai</button>` });
+  $('#tf-ok', m).onclick = async e => {
+    const d = formObj($('#tf', m));
+    if (!d.mapel || !d.kelas || !d.tp_no) return toast('Mapel, kelas, dan nomor TP wajib diisi.', 'error');
+    const f = $('#tf-f', m).files[0]; if (!f) return toast('Pilih berkas nilai.', 'error');
+    const file = await fileToB64(f).catch(x => { toast(x.message, 'error'); return null; }); if (!file) return;
+    Object.assign(d, { file, jenis_id: jenis.id, tahun_ajaran: dokPer().ta, semester: dokPer().smt });
     if (await run(e.target, () => API.call('dokUpload', d))) { m.close(); Pages.dokumen('saya'); }
   };
 }

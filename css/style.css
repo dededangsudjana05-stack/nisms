@@ -624,3 +624,41 @@ html.dark .bottom-nav a.active { color: var(--gold); }
 .txt-red { color: #B3261E; }
 .sel-ta { width: auto; min-width: 0; padding: 8px 30px 8px 12px; border-radius: var(--r-full); font-weight: 600; }
 .no-bulat { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 26px; padding: 0 8px; border-radius: 13px; background: var(--navy); color: var(--gold); font: 700 12px var(--f-display); }
+
+/* Pemisah semester pada Dokumen Pembelajaran */
+.seg { display: inline-flex; background: var(--surface-2, rgba(19,60,107,.06)); border: 1px solid var(--outline-variant); border-radius: 999px; padding: 3px; gap: 2px; }
+.seg-b { border: 0; background: transparent; padding: 7px 14px; border-radius: 999px; font: 600 13px var(--f-body); color: var(--on-variant); cursor: pointer; }
+.seg-b.active { background: var(--navy); color: #fff; box-shadow: var(--shadow-sm); }
+html.dark .seg-b.active { background: var(--gold); color: #1a1a1a; }
+.modcard-tp { border-color: var(--gold); background: linear-gradient(135deg, rgba(201,162,39,.08), transparent 60%), var(--surface); }
+@media (max-width: 560px) { .seg { width: 100%; } .seg-b { flex: 1; padding: 7px 8px; } }
+
+/* Persiapan Akreditasi */
+.akr-hero h2 { margin: 2px 0 0; }
+.akr-ring { width: 108px; height: 108px; border-radius: 50%; display: grid; place-content: center; text-align: center; background: conic-gradient(var(--gold) calc(var(--p) * 1%), rgba(255,255,255,.18) 0); position: relative; }
+.akr-ring::before { content: ''; position: absolute; inset: 10px; border-radius: 50%; background: var(--navy); }
+.akr-ring b, .akr-ring span { position: relative; color: #fff; }
+.akr-ring b { font: 700 26px/1 var(--f-display); color: var(--gold); }
+.akr-ring span { font-size: 12px; opacity: .85; }
+.akr-list { display: flex; flex-direction: column; gap: 10px; }
+.akr-row { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--outline-variant); border-radius: var(--r-md); }
+.akr-st { flex: 0 0 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 700 14px var(--f-body); color: #fff; }
+.akr-st .ms { font-size: 20px; }
+.akr-st.hijau { background: #16A34A; } .akr-st.kuning { background: #D19A00; } .akr-st.merah { background: #DC2626; }
+.akr-auto { color: #166534; margin-top: 4px; } html.dark .akr-auto { color: #86EFAC; }
+.akr-butir { border: 1px solid var(--outline-variant); border-radius: var(--r-md); background: var(--surface); }
+.akr-butir > summary { list-style: none; display: flex; gap: 12px; align-items: center; padding: 12px; cursor: pointer; }
+.akr-butir > summary::-webkit-details-marker { display: none; }
+.akr-butir > summary > .ms:last-child { transition: transform .2s; color: var(--on-variant); }
+.akr-butir[open] > summary > .ms:last-child { transform: rotate(180deg); }
+.akr-butir[open] { border-color: var(--navy); }
+.akr-body { padding: 0 14px 14px 58px; }
+.akr-body h4 { display: flex; align-items: center; gap: 6px; margin: 12px 0 6px; color: var(--heading); font-size: 14px; }
+.akr-cek, .akr-bukti { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.akr-cek li { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
+.akr-cek li.ok > .ms { color: #16A34A; } .akr-cek li.no > .ms { color: #DC2626; }
+.akr-bukti li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; justify-content: space-between; padding: 8px 10px; background: var(--surface-high); border-radius: 10px; }
+.akr-nar { width: 100%; min-height: 130px; margin-top: 4px; }
+.akr-nar-view { background: var(--surface-high); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+@media (max-width: 640px) { .akr-body { padding-left: 14px; } .akr-hero { grid-template-columns: 1fr !important; justify-items: start; } }
+.akr-kprog { flex: 1; min-width: 90px; }
