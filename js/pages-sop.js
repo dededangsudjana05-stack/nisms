@@ -53,6 +53,11 @@ Pages.sopEdit = async function (id) {
     <div class="row between"><div><h3 class="row" style="gap:8px">${ic('auto_awesome', 'fill')} Atau buatkan draf baru dengan AI</h3><p class="small muted" style="margin:4px 0 0">Isi judul di bawah, tambahkan keterangan singkat, lalu klik tombol. Hasil AI tetap dapat diedit sebelum diajukan.</p></div></div>
     <div class="form g3 mt">${field('Tujuan singkat', '<input type="text" id="ai-tujuan" placeholder="mis. Menjamin murid disambut dengan adab Islami">')}${field('Pelaksana', '<input type="text" id="ai-pelaksana" placeholder="mis. Guru piket, wali kelas">')}${field('Catatan khusus', '<input type="text" id="ai-catatan" placeholder="mis. Dimulai pukul 06.30">')}</div>
     <button class="btn btn-gold mt" id="ai-go">${ic('auto_awesome')} Buatkan Draf SOP</button></div></div>
+  <div class="card mb" style="border:1px solid var(--navy)"><div class="card-body">
+    <h3 class="row" style="gap:8px">${ic('edit_note', 'fill')} Ubah atau tambah poin dengan AI</h3>
+    <p class="small muted" style="margin:4px 0 8px">Tulis saja perubahan yang Anda mau dengan bahasa sehari-hari. AI akan merapikan kalimatnya, menambah, mengubah, atau menghapus poin, lalu menunjukkan hasilnya untuk Anda periksa sebelum dipakai.</p>
+    <textarea id="ai-ubah" rows="3" placeholder="Contoh: tambahkan bersihkan kantin tiap hari pakai foto, hapus poin cuci keset, ubah jam menyapu jadi sebelum 06.15, kerja bakti jadi tiap pekan"></textarea>
+    <button type="button" class="btn btn-navy mt" id="ai-ubah-go">${ic('auto_awesome')} Terapkan dengan AI</button></div></div>
   <form id="sf"><div class="grid g-2-1">
     <div class="stack">
       <div class="card card-pad"><div class="row mb" style="gap:8px"><span class="no-bulat">1–3</span><h3>Identitas SOP</h3></div><div class="form g2">
@@ -104,6 +109,33 @@ Pages.sopEdit = async function (id) {
     ['tujuan', 'ruang_lingkup', 'definisi', 'pihak_terkait', 'indikator', 'dokumen_terkait', 'referensi'].forEach(k => { const el = $(`[name=${k}]`); if (el) el.value = r.isi[k] || ''; });
     steps = r.isi.langkah; drawSteps(); ai = true;
     toast('Draf AI siap. Periksa dan sesuaikan sebelum diajukan.', 'success');
+  };
+  // ---- Ubah / tambah poin dengan AI (pratinjau dulu) ----
+  $('#ai-ubah-go').onclick = async e => {
+    const perintah = $('#ai-ubah').value.trim();
+    if (perintah.length < 5) { toast('Tuliskan dulu perubahan yang Anda inginkan.', 'error'); return $('#ai-ubah').focus(); }
+    const f = formObj($('#sf')); const isiNow = {}; ['tujuan', 'ruang_lingkup', 'definisi', 'pihak_terkait', 'indikator', 'dokumen_terkait', 'referensi'].forEach(k => isiNow[k] = f[k] || ''); isiNow.langkah = steps.filter(x => x.uraian);
+    const r = await run(e.currentTarget, () => API.call('sopAiUbah', { id, judul: f.judul, bidang: f.bidang, isi: isiNow, perintah }));
+    if (!r) return;
+    const x = r.isi, tanda = { baru: '<span class="badge b-green">Baru</span>', ubah: '<span class="badge b-gold">Diubah</span>' };
+    const bagian = ['tujuan', 'ruang_lingkup', 'definisi', 'pihak_terkait', 'indikator', 'dokumen_terkait', 'referensi'].filter(k => (x[k] || '') !== (isiNow[k] || ''));
+    const nama = { tujuan: 'Tujuan', ruang_lingkup: 'Ruang lingkup', definisi: 'Definisi', pihak_terkait: 'Pihak terkait', indikator: 'Indikator', dokumen_terkait: 'Dokumen terkait', referensi: 'Referensi' };
+    const m = modal({ title: 'Periksa perubahan dari AI', wide: true, body: `
+      ${x.perubahan.length ? `<div class="card card-pad mb" style="background:var(--surface-high)"><b>${ic('checklist')} Yang diubah:</b><ul style="margin:6px 0 0;padding-left:20px">${x.perubahan.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+      ${x.judul !== f.judul ? `<p><b>Judul:</b> ${esc(x.judul)} ${tanda.ubah}</p>` : ''}
+      ${bagian.map(k => `<p><b>${nama[k]}</b> ${tanda.ubah}<br>${esc(x[k] || '—')}</p>`).join('')}
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>No</th><th>Uraian langkah</th><th>Pelaksana</th><th>Frekuensi</th><th>Bukti</th><th></th></tr></thead><tbody>
+      ${x.langkah.map((l, i) => `<tr ${l.status ? 'style="background:' + (l.status === 'baru' ? 'rgba(22,163,74,.08)' : 'rgba(253,187,45,.12)') + '"' : ''}><td>${i + 1}</td><td>${esc(l.uraian)}</td><td>${esc(l.pelaksana)}</td><td>${FREK_NAMA[l.frekuensi] || '-'}</td><td>${l.wajib_bukti ? '<span class="badge b-gold">Wajib</span>' : '—'}</td><td>${tanda[l.status] || ''}</td></tr>`).join('')}</tbody></table></div>
+      <p class="small muted mt">Jumlah langkah: ${isiNow.langkah.length} → ${x.langkah.length}. Setelah dipakai, Anda masih bisa mengedit manual, lalu klik Simpan.</p>`,
+      foot: `<button class="btn btn-ghost" data-close>Batal</button><button class="btn btn-gold" id="ai-pakai">${ic('check')} Pakai Hasil Ini</button>` });
+    $('#ai-pakai', m).onclick = () => {
+      if (x.judul) $('[name=judul]').value = x.judul;
+      ['tujuan', 'ruang_lingkup', 'definisi', 'pihak_terkait', 'indikator', 'dokumen_terkait', 'referensi'].forEach(k => { const el = $(`[name=${k}]`); if (el) el.value = x[k] || ''; });
+      steps = x.langkah.map(l => ({ uraian: l.uraian, pelaksana: l.pelaksana, frekuensi: l.frekuensi, wajib_bukti: l.wajib_bukti })); drawSteps();
+      const cr = $('[name=catatan_revisi]'); if (cr && !cr.value) cr.value = x.perubahan.slice(0, 3).join('; ').substring(0, 200);
+      $('#ai-ubah').value = ''; m.close(); S.viewDirty = true;
+      toast('Perubahan dipakai di formulir. Periksa lagi, lalu klik Simpan Draf atau Simpan & Ajukan.', 'success', 7000);
+    };
   };
   // ---- Impor dari Word / PDF / teks ----
   const isiKeForm = (x, sumber) => {
@@ -171,6 +203,7 @@ Pages.sopEdit = async function (id) {
 /* ---------- Detail SOP: dokumen, versi, pengesahan ---------- */
 Pages.sopDetail = async function (id, showDraft) {
   const r = await API.call('sopGet', { id });
+  if (!$('#view')) return; // pengguna sudah pindah halaman (mis. ke cetak)
   const s = r.item, versi = r.versi;
   const aktif = versi.find(v => v.id === s.versi_aktif_id), draf = versi.find(v => v.id === s.versi_draf_id);
   const tampil = showDraft && draf ? draf : (aktif || draf || versi[0]);
