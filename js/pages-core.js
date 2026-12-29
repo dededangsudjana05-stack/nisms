@@ -59,11 +59,24 @@ Pages.notifikasi = async function () {
   const r = await API.call('notifList');
   setUnread(r.unread);
   $('#view').innerHTML = pageHead('Kotak Masuk', 'Notifikasi', r.unread + ' belum dibaca', r.unread ? `<button class="btn btn-outline" id="read-all">${ic('done_all')} Tandai semua dibaca</button>` : '') +
-    `<div class="card">${r.items.length ? `<ul class="queue" style="padding:4px 16px">${r.items.map(n => `<li><a href="${n.link ? '#' + esc(n.link) : '#/notifikasi'}" data-id="${n.id}" style="${n.dibaca === 'Y' ? 'opacity:.62' : ''}">
+    (r.items.length ? `<p class="small muted show-m" style="margin:-6px 0 10px">${ic('swipe')} Geser ke kiri untuk menghapus, ke kanan untuk menandai sudah dibaca.</p>` : '') +
+    `<div class="card">${r.items.length ? `<ul class="queue swipe-list" style="padding:4px 16px">${r.items.map(n => `<li data-swipe data-swipe-left ${n.dibaca !== 'Y' ? 'data-swipe-right' : ''} data-id="${n.id}" data-baru="${n.dibaca !== 'Y' ? 1 : 0}">
+      <span class="sw-bg sw-bg-r">${ic('done_all')} Dibaca</span><span class="sw-bg sw-bg-l">Hapus ${ic('delete')}</span>
+      <a class="sw-front" href="${n.link ? '#' + esc(n.link) : '#/notifikasi'}" data-id="${n.id}" style="${n.dibaca === 'Y' ? 'opacity:.62' : ''}">
       <span class="ic" style="${n.dibaca === 'Y' ? 'background:var(--surface-mid);color:var(--outline)' : ''}">${ic('notifications', 'fill')}</span>
-      <span style="flex:1;min-width:0"><b>${esc(n.judul)}</b><span class="small muted" style="display:block">${esc(n.pesan)}</span><span class="small muted">${tgl(n.created_at, true)}</span></span>${n.dibaca !== 'Y' ? '<span class="badge b-gold">Baru</span>' : ''}</a></li>`).join('')}</ul>`
+      <span style="flex:1;min-width:0"><b>${esc(n.judul)}</b><span class="small muted" style="display:block">${esc(n.pesan)}</span><span class="small muted">${tgl(n.created_at, true)}</span></span>${n.dibaca !== 'Y' ? '<span class="badge b-gold">Baru</span>' : ''}${'<button class="btn btn-ghost btn-icon btn-sm hide-m" data-del="' + n.id + '" title="Hapus">' + ic('delete') + '</button>'}</a></li>`).join('')}</ul>`
     : emptyState('notifications_off', 'Belum ada notifikasi')}</div>`;
-  $$('#view .queue a').forEach(a => a.addEventListener('click', () => { API.call('notifRead', { id: a.dataset.id }).catch(() => {}); }));
+  $$('#view .queue a').forEach(a => a.addEventListener('click', e => {
+    const del = e.target.closest('[data-del]');
+    if (del) { e.preventDefault(); e.stopPropagation(); const li = del.closest('li'); API.call('notifHapus', { id: del.dataset.del }).then(() => { if (li.dataset.baru === '1') setUnread(Math.max(0, S.unread - 1)); li.remove(); }).catch(x => toast(x.message, 'error')); return; }
+    API.call('notifRead', { id: a.dataset.id }).catch(() => {});
+  }));
+  const list = $('#view .swipe-list');
+  if (list) list.addEventListener('swipe', e => {
+    const li = e.target, id = li.dataset.id, baru = li.dataset.baru === '1';
+    if (e.detail.dir === 'left') API.call('notifHapus', { id }).then(() => { if (baru) setUnread(Math.max(0, S.unread - 1)); toast('Notifikasi dihapus.'); }).catch(x => toast(x.message, 'error'));
+    else API.call('notifRead', { id }).then(() => { setUnread(Math.max(0, S.unread - 1)); Pages.notifikasi(); }).catch(x => toast(x.message, 'error'));
+  });
   const b = $('#read-all'); if (b) b.onclick = async () => { await run(b, () => API.call('notifRead', { all: true })); Pages.notifikasi(); };
 };
 

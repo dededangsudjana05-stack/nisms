@@ -171,17 +171,17 @@ function ensureShell() {
   </div>
   <nav class="bottom-nav" id="bnav">
     <a href="#/beranda" data-r="/beranda">${ic('space_dashboard')}Beranda</a>
-    <a href="#/tugas-sop" data-r="/tugas-sop">${ic('task_alt')}Tugas</a>
-    <a href="#/absen" class="fab" data-r="/absen">${ic('face')}Absen</a>
+    <a href="#/tugas-sop" data-r="/tugas-sop">${ic('task_alt')}Tugas SOP</a>
+    <a href="#/absen" data-r="/absen">${ic('face')}Absen</a>
     <a href="#/notifikasi" data-r="/notifikasi">${ic('notifications')}Notifikasi<span class="dot" id="bn-dot" style="${S.unread ? '' : 'display:none'}">${S.unread}</span></a>
-    <a href="#" id="bn-menu">${ic('menu')}Menu</a>
+    <a href="#" id="bn-menu">${ic('apps')}Lainnya</a>
   </nav>`;
   if (matchMedia('(max-width:900px)').matches) $('#menu-btn').style.display = '';
   $('#view').addEventListener('input', () => { S.viewDirty = true; });
   $('#view').addEventListener('change', () => { S.viewDirty = true; });
   $('#theme-btn').onclick = toggleTheme;
   $('#menu-btn').onclick = openDrawer;
-  $('#bn-menu').onclick = e => { e.preventDefault(); openDrawer(); };
+  $('#bn-menu').onclick = e => { e.preventDefault(); window.NX ? NX.menuSheet() : openDrawer(); };
   $('#user-btn').onclick = e => { e.stopPropagation(); userMenu(); };
   const us = $('#unit-sel'); if (us) us.onchange = () => { S.unit = us.value; localStorage.setItem('nisms_unit', S.unit); route(); prefetchCommon(); };
   tickClock();

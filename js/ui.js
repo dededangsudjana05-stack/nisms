@@ -51,7 +51,8 @@ function modal({ title, body, foot, wide, onOpen }) {
     <div class="modal-head"><h3>${title}</h3><button class="btn btn-ghost btn-icon" data-close aria-label="Tutup">${ic('close')}</button></div>
     <div class="modal-body">${body}</div>${foot ? `<div class="modal-foot">${foot}</div>` : ''}</div>`;
   document.body.appendChild(bg);
-  const close = () => bg.remove();
+  if (window.NX) NX.modal(bg);
+  const close = () => (window.NX ? NX.closeModal(bg) : bg.remove());
   bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-close]')) close(); });
   document.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', k); } });
   bg.close = close;
@@ -136,7 +137,9 @@ function statCard(icon, value, label, cls = '', extra = '') {
   return `<div class="card stat">${`<div class="ic ${cls}">${ic(icon, 'fill')}</div>`}<div style="min-width:0;flex:1"><div class="v tabnum">${value}</div><div class="l">${label}</div>${extra}</div></div>`;
 }
 function emptyState(icon, title, text = '', act = '') { return `<div class="empty">${ic(icon)}<h4>${esc(title)}</h4><p>${text}</p>${act}</div>`; }
-function skeleton(n = 3) { return Array.from({ length: n }, () => '<div class="skeleton" style="height:84px;margin-bottom:14px"></div>').join(''); }
+function skeleton(n = 3) {
+  return Array.from({ length: n }, (_, i) => `<div class="skeleton sk-card" style="animation-delay:${i * 0.12}s"><span class="sk-av"></span><span class="sk-lines"><i style="width:${[62, 48, 70][i % 3]}%"></i><i style="width:${[88, 76, 82][i % 3]}%"></i><i style="width:${[40, 55, 35][i % 3]}%"></i></span></div>`).join('');
+}
 function progress(v, cls = '') { const x = Math.max(0, Math.min(100, Number(v) || 0)); return `<div class="progress ${cls}"><i style="width:${x}%"></i></div>`; }
 function opt(list, val, valKey = 'id', labKey = 'nama', blank = '') {
   return (blank ? `<option value="">${esc(blank)}</option>` : '') + list.map(x => {
