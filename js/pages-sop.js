@@ -234,6 +234,7 @@ Pages.sopDetail = async function (id, showDraft) {
       <div class="small muted">${esc(v.catatan_revisi || '')}</div><div class="small muted">Dibuat ${tgl(v.created_at)}${v.disahkan_nama ? ' · Disahkan ' + esc(v.disahkan_nama) + ' ' + tgl(v.tgl_sah) : ''}${v.tgl_berlaku ? ' · Berlaku ' + tgl(v.tgl_berlaku) : ''}</div>${v.pdf_url ? `<a class="small" href="${esc(v.pdf_url)}" target="_blank" rel="noopener">${ic('picture_as_pdf')} PDF v${v.no_versi}</a>` : ''}</li>`).join('')}</ul></div></div>
     ${aktif ? `<div class="card card-pad"><b>${ic('task_alt', 'fill')} Checklist aktif</b><p class="small muted mt">${r.items.length} langkah menjadi checklist bagi peran sasaran sejak ${tgl(aktif.tgl_berlaku)}.</p><div class="row"><a class="btn btn-sm btn-outline" href="#/tugas-sop">Lihat tugas saya</a>${hasRole('KS', 'KY', 'SDM', 'PY', ...R_KOR) ? `<a class="btn btn-sm btn-outline" href="#/sop-monitor">Monitoring</a>` : ''}</div></div>` : ''}
     ${s.status === 'Disahkan' && hasRole('KS', 'KY', 'SDM') ? `<button class="btn btn-outline btn-sm" id="b-sasaran">${ic('group')} Atur Pelaksana</button>` : ''}
+    ${r.bisa_hapus ? `<button class="btn btn-danger btn-sm" id="b-hapus">${ic('delete_forever')} Hapus SOP</button>` : ''}
     ${s.status === 'Disahkan' && r.bisa_nonaktif ? `<button class="btn btn-danger btn-sm" id="b-nonaktif">${ic('block')} Nyatakan tidak berlaku</button>` : ''}
   </div></div>`;
   const on = (sel, fn) => { const b = $(sel); if (b) b.onclick = fn; };
@@ -251,6 +252,9 @@ Pages.sopDetail = async function (id, showDraft) {
       ${field('Atau pegawai tertentu', `<div class="chips-select" style="max-height:200px;overflow:auto">${peg.map(p => `<label><input type="checkbox" name="sasaran_pegawai" data-multi value="${p.id}" ${sp.includes(p.id) ? 'checked' : ''}>${esc(p.nama)} <span class="muted">· ${esc(p.ranah || '')}</span></label>`).join('')}</div>`)}</form>`,
       foot: `<button class="btn btn-ghost" data-close>Batal</button><button class="btn btn-gold" id="sas-ok">${ic('save')} Simpan</button>` });
     $('#sas-ok', m).onclick = async e => { const d = formObj($('#sas', m)); d.id = id; if (await run(e.target, () => API.call('sopSasaran', d))) { m.close(); await API.call('sopGet', { id }, { fresh: true }); Pages.sopDetail(id); } };
+  });
+  on('#b-hapus', async () => {
+    if (await confirmBox(`Hapus permanen SOP <b>${esc(s.judul)}</b> beserta semua versinya? Tindakan ini tidak bisa dibatalkan.`, { danger: true, ok: 'Hapus permanen' }) && await run(null, () => API.call('sopHapus', { id }))) go('/sop');
   });
   on('#b-nonaktif', async () => { if (await confirmBox('SOP tidak akan lagi muncul di checklist pegawai. Lanjutkan?', { danger: true, ok: 'Nyatakan tidak berlaku' })) { if (await run(null, () => API.call('sopDeactivate', { id }))) Pages.sopDetail(id); } });
   on('#b-sahkan', () => {
