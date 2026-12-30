@@ -254,7 +254,9 @@ Pages.sopTasks = async function (tanggal) {
   tanggal = tanggal || todayISO();
   const r = await API.call('sopTasks', { tanggal });
   const persen = r.wajib ? Math.round(r.selesai / r.wajib * 100) : 0;
-  $('#view').innerHTML = pageHead('Pelaksanaan SOP', 'Tugas SOP Saya', 'Centang langkah yang sudah dilaksanakan', `<input type="date" id="tg" value="${tanggal}" max="${todayISO()}" style="width:auto">`) +
+  const kemarin = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); })();
+  $('#view').innerHTML = pageHead('Pelaksanaan SOP', 'Tugas SOP Saya', 'Centang langkah yang sudah dilaksanakan', `<input type="date" id="tg" value="${tanggal}" min="${kemarin}" max="${todayISO()}" style="width:auto" aria-label="Tanggal"><a class="btn btn-outline" href="#/cetak/rekap-tugas/${encodeURIComponent(S.user.id + '~' + tanggal.substring(0, 7))}">${ic('calendar_month')} Rekap Bulanan</a>`) +
+    (tanggal < todayISO() ? `<div class="card card-pad mb small" style="border-color:var(--gold)">${ic('history')} Anda mengisi laporan <b>kemarin</b>. Laporan susulan diterima paling lambat H+1 dan ditandai <b>dilapor terlambat</b>.</div>` : '') +
     `<div class="card card-pad mb"><div class="row between"><div><b>${r.selesai} dari ${r.wajib} langkah</b> <span class="muted">terlaksana untuk periode ${tgl(tanggal)}</span></div><b style="font:700 22px var(--f-display);color:var(--heading)">${persen}%</b></div><div class="mt">${progress(persen)}</div></div>` +
     (r.items.length ? r.items.map(s => `<div class="card mb"><div class="card-head"><h3>${ic('menu_book', 'fill')} ${esc(s.judul)}</h3><span class="row"><span class="small muted">${esc(s.nomor)}</span>${s.pdf_url ? `<a class="btn btn-sm btn-ghost" href="${esc(s.pdf_url)}" target="_blank" rel="noopener">${ic('picture_as_pdf')}</a>` : ''}</span></div><div class="card-body" style="padding-top:2px;padding-bottom:2px">
       ${s.items.map(it => { const done = it.status === 'Terlaksana', no = it.status === 'Tidak Terlaksana', pk = it.frekuensi === 'per_kegiatan';

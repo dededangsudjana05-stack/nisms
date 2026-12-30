@@ -41,6 +41,7 @@ const NAV = [
     { r: '/sop', i: 'menu_book', t: 'Daftar SOP' },
     { r: '/sop-monitor', i: 'monitoring', t: 'Monitoring SOP', roles: ['KY', 'SDM', 'PY', 'KS', ...R_KOR] },
     { r: '/sop-evaluasi', i: 'rule', t: 'Evaluasi & Tindak Lanjut' },
+    { r: '/laporan-tugas', i: 'fact_check', t: 'Laporan Tugas Harian', roles: ['KS', 'KY', 'SDM', 'PY', ...R_KOR] },
     { r: '/rkt', i: 'event_note', t: 'Rencana Kerja (RKT)', roles: ['KS', 'KY', 'SDM', 'PY', 'GR', 'WK', 'KEU', ...R_KOR] },
     { r: '/rapat', i: 'groups_3', t: 'Rapat & Notulen' },
     { r: '/akreditasi', i: 'verified', t: 'Persiapan Akreditasi', roles: ['KS', 'KY', 'SDM', 'PY', ...R_KOR] }
@@ -102,6 +103,7 @@ const ROUTES = [
   ['ksp/:doc/:kode', p => Pages.kspBagian(p.doc, p.kode)],
   ['akreditasi', () => Pages.akreditasi()],
   ['rkt', () => Pages.rkt()],
+  ['laporan-tugas', () => Pages.laporanTugas()],
   ['rapat', () => Pages.rapatList()],
   ['rapat/:id', p => Pages.rapat(p.id)],
   ['pengaturan', () => Pages.pengaturan()],
