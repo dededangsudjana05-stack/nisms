@@ -582,6 +582,9 @@ html.dark .bottom-nav a.active { color: var(--gold); }
 .dok .c { text-align: center; } .dok .b { font-weight: 700; } .dok .u { text-decoration: underline; } .dok .i { font-style: italic; }
 .dok .mt { margin-top: 10px; }
 .dok p { margin: 4px 0 8px; text-align: justify; }
+.dok p.ind { text-indent: 10mm; }
+.dok p.butir { padding-left: 6mm; text-indent: -6mm; }
+.dok p.sub-in { margin-top: 8px; text-align: left; }
 .dok .pre { white-space: pre-line; }
 .dok .sub-h { font-weight: 700; margin: 12px 0 4px; }
 .dok ol { margin: 0; padding-left: 20px; } .dok ol li { margin-bottom: 2px; text-align: justify; }

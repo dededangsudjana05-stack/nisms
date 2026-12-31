@@ -245,27 +245,35 @@ async function kspUnduhWord(btn, docId) {
 
 /* ---------- Isi dokumen (dipakai cetak PDF & Word) ---------- */
 const ROMAWI = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
+/* Teks sebaris: *miring* dan **tebal** gaya Markdown diubah jadi huruf miring/tebal */
+function kspInline(x) { return esc(x).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\*([^*\n]+)\*/g, '<i>$1</i>'); }
+/* Satu paragraf: paragraf biasa menjorok; butir bernomor/berhuruf/berstrip tidak menjorok; judul pendek bernomor ditebalkan */
+function kspPara(x) {
+  const butir = /^((\d{1,2}|[a-zA-Z])[.)]|[-•–])\s+\S/.test(x);
+  if (butir && x.length <= 80 && !/[.:;,]$/.test(x) && /^(\d{1,2}|[a-zA-Z])[.)]/.test(x)) return `<p class="b sub-in">${kspInline(x)}</p>`;
+  return `<p class="${butir ? 'butir' : 'ind'}">${kspInline(x)}</p>`;
+}
 function kspParas(t) { return String(t || '').split(/\n\s*\n|\n/).map(x => x.trim()).filter(Boolean); }
 function kspBody(r, mode) {
   const P = {}; r.bagian.forEach(p => P[p.kode] = p.isi || {});
   const sah = r.dokumen.status === 'Disahkan';
   const kosong = '<p class="kosong"><i>[Belum diisi]</i></p>';
-  const para = t => kspParas(t).map(x => `<p>${esc(x)}</p>`).join('');
-  const list = (t, type) => { const l = String(t || '').split('\n').map(x => x.trim()).filter(Boolean); return l.length ? `<ol${type ? ` type="${type}"` : ''}>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''; };
-  const table = (cols, rows) => rows && rows.length ? `<table class="bord"><thead><tr><th style="width:6%">No</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr><td class="c">${i + 1}</td>${cols.map((c, j) => `<td>${esc(r[j] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
+  const para = t => kspParas(t).map(kspPara).join('');
+  const list = (t, type) => { const l = String(t || '').split('\n').map(x => x.trim().replace(/^(\d{1,2}|[a-zA-Z])[.)]\s+(?=\S)/, '').replace(/^(\d{1,2}[.)]\s+)+/, '')).filter(Boolean); return l.length ? `<ol${type ? ` type="${type}"` : ''}>${l.map(x => `<li>${kspInline(x)}</li>`).join('')}</ol>` : ''; };
+  const table = (cols, rows) => rows && rows.length ? `<table class="bord"><thead><tr><th style="width:6%">No</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr><td class="c">${i + 1}</td>${cols.map((c, j) => `<td>${kspInline(r[j] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
   const out = [];
   const tocAdd = (id, lvl, txt) => `data-toc="${lvl}" id="${id}" data-toc-t="${esc(txt)}"`;
   const sub = (no, judul, id) => `<div class="sub-h" ${tocAdd('t-' + id, 2, no + '. ' + judul)}>${no}. ${esc(judul)}</div>`;
   const fieldsOut = (it, isi, withSub) => {
-    let h = '', any = false;
-    it.fields.forEach((f, i) => {
+    let h = '', any = false, n = 0;
+    it.fields.forEach((f) => {
       let v = '';
       if (f.t === 'area') v = para(isi[f.k]);
       else if (f.t === 'list') v = list(isi[f.k]);
       else if (f.t === 'table') v = table(f.cols, isi[f.k]);
       if (!v) return;
       any = true;
-      h += (withSub && it.fields.length > 1 ? `<div class="sub-h2">${String.fromCharCode(97 + i)}. ${esc(f.l)}</div>` : '') + v;
+      h += (withSub && it.fields.length > 1 ? `<div class="sub-h2">${String.fromCharCode(97 + n++)}. ${esc(f.l)}</div>` : '') + v;
     });
     return any ? h : kosong;
   };
@@ -280,14 +288,14 @@ function kspBody(r, mode) {
   out.push(`<div class="hal-baru c b judul-bab" ${tocAdd('t-sah', 1, 'Lembar Pengesahan')} data-hal="romawi">LEMBAR PENGESAHAN</div>
     <p class="mt" style="text-indent:10mm">Kurikulum Satuan Pendidikan ${esc(nama)} Tahun Ajaran ${esc(r.dokumen.tahun_ajaran)} ini telah disusun oleh tim pengembang kurikulum sekolah, ditelaah, dan disetujui untuk dijadikan pedoman penyelenggaraan pembelajaran di ${esc(nama)}.</p>
     <p style="text-align:right" class="mt">Ditetapkan di ${esc(r.kota || '……………')}, ${sah ? tglID(r.dokumen.disahkan_at.substring(0, 10)) : '……………………… 20……'}</p>
-    <div class="ttd-dua"><div data-ttd="ky"></div><div data-ttd="ks"></div></div>`);
+    <div class="ttd-dua" style="justify-content:flex-end"><div data-ttd="ky"></div></div>`);
   // Identitas
   const kvRows = kspItem('identitas').fields[0].rows;
   out.push(`<div class="hal-baru c b judul-bab" ${tocAdd('t-idt', 1, 'Identitas Satuan Pendidikan')}>IDENTITAS SATUAN PENDIDIKAN</div>
     <table class="kv3 mt">${kvRows.map(k => `<tr><td>${esc(k[1])}</td><td>:</td><td>${esc((k[0] === 'kepala' ? idt.kepala || r.ks_nama : idt[k[0]]) || '-')}</td></tr>`).join('')}</table>`);
   // Kata pengantar
   out.push(`<div class="hal-baru c b judul-bab" ${tocAdd('t-pengantar', 1, 'Kata Pengantar')}>KATA PENGANTAR</div>${para((P.pengantar || {}).teks) || kosong}
-    <div class="ttd-blk"><div>${esc(r.kota || '')}, ${sah ? tglID(r.dokumen.disahkan_at.substring(0, 10)) : '………………'}</div><div class="b">Kepala ${esc(r.unit.nama)},</div><div class="ttd-img"></div><div class="b u">${esc(r.ks_nama || '……………………')}</div></div>`);
+    <div class="ttd-blk" data-ikut="1"><div>${esc(r.kota || '')}, ${sah ? tglID(r.dokumen.disahkan_at.substring(0, 10)) : '………………'}</div><div class="b">Kepala ${esc(r.unit.nama)},</div><div class="ttd-img"></div><div class="b u">${esc(r.ks_nama || '……………………')}</div></div>`);
   // Daftar isi (diisi nomor halaman setelah dipecah per lembar)
   if (mode === 'pdf') out.push(`<div class="hal-baru c b judul-bab">DAFTAR ISI</div><div class="toc-list" data-toc-list></div>`);
   // Bab I–V
@@ -314,9 +322,8 @@ RENDER.ksp = async function (id) {
   const sah = r.dokumen.status === 'Disahkan';
   const aset = sah ? await API.call('dokAset', { ttd: [r.ks_id, r.ky_id].filter(Boolean), stempel: ['YAYASAN', r.dokumen.unit_id] }) : { ttd: {}, stempel: {} };
   let h = kspBody(r, 'pdf').join('\n');
-  const ky = ttdBlock({ atas: ['Mengesahkan,'], jabatan: 'Ketua ' + r.yayasan + ',', nama: r.ky_nama, ttd: aset.ttd[r.ky_id], cap: aset.stempel.YAYASAN, kiri: true });
-  const ks = ttdBlock({ atas: ['&nbsp;'], jabatan: 'Kepala ' + r.unit.nama + ',', nama: r.ks_nama, ttd: aset.ttd[r.ks_id], cap: aset.stempel[r.dokumen.unit_id] });
-  h = h.replace('<div data-ttd="ky"></div>', ky).replace('<div data-ttd="ks"></div>', ks);
+  const ky = ttdBlock({ atas: ['Mengesahkan,'], jabatan: 'Ketua ' + r.yayasan + ',', nama: r.ky_nama, ttd: aset.ttd[r.ky_id], cap: aset.stempel.YAYASAN });
+  h = h.replace('<div data-ttd="ky"></div>', ky);
   return { judul: 'KSP ' + r.unit.nama + ' ' + r.dokumen.tahun_ajaran, html: h, draf: sah ? '' : 'DRAF', paginate: { nomor: true, toc: true } };
 };
 
@@ -324,9 +331,8 @@ RENDER.ksp = async function (id) {
 function kspWordHtml(r) {
   const css = 'font-family:"Times New Roman";font-size:12pt;line-height:1.5';
   let h = kspBody(r, 'word').join('\n')
-    .replace('<div data-ttd="ky"></div>', `<td style="width:50%;text-align:center;vertical-align:top">Mengesahkan,<br><b>Ketua ${esc(r.yayasan)}</b><br><br><br><br><b><u>${esc(r.ky_nama || '……………………')}</u></b></td>`)
-    .replace('<div data-ttd="ks"></div>', `<td style="width:50%;text-align:center;vertical-align:top"><br><b>Kepala ${esc(r.unit.nama)}</b><br><br><br><br><b><u>${esc(r.ks_nama || '……………………')}</u></b></td>`)
-    .replace('<div class="ttd-dua">', '<table style="width:100%;margin-top:24pt;border:none"><tr>').replace(/(<\/td>)<\/div>/, '$1</tr></table>');
+    .replace('<div data-ttd="ky"></div>', `<td style="width:50%"></td><td style="width:50%;text-align:center;vertical-align:top">Mengesahkan,<br><b>Ketua ${esc(r.yayasan)}</b><br><br><br><br><b><u>${esc(r.ky_nama || '……………………')}</u></b></td>`)
+    .replace('<div class="ttd-dua" style="justify-content:flex-end">', '<table style="width:100%;margin-top:24pt;border:none"><tr>').replace(/(<\/td>)<\/div>/, '$1</tr></table>');
   const box = document.createElement('div'); box.innerHTML = h;
   $$('.sampul', box).forEach(s => { s.outerHTML = `<p style="text-align:center;font-size:12pt"><b>${esc(r.yayasan.toUpperCase())}</b></p><p style="text-align:center"><img src="${new URL('assets/logo-mark.png', location.href).href}" width="170"></p><p style="text-align:center;font-size:20pt"><b>${$('.s-judul', s).textContent}</b></p><p style="text-align:center;font-size:16pt"><b>${$('.s-nama', s).textContent}</b></p>${$('.s-sub', s) ? `<p style="text-align:center;font-style:italic">${$('.s-sub', s).textContent}</p>` : ''}<p style="text-align:center;font-size:14pt"><b>${$('.s-ta', s).textContent}</b></p><p style="text-align:center;font-size:11pt">${$('.s-foot', s).innerHTML}</p>`; });
   $$('.hal-baru', box).forEach(x => { x.style.pageBreakBefore = 'always'; });
@@ -336,6 +342,8 @@ function kspWordHtml(r) {
   $$('table.bord', box).forEach(t => { t.setAttribute('style', 'border-collapse:collapse;width:100%'); $$('td,th', t).forEach(c => c.setAttribute('style', 'border:1px solid #000;padding:4px;font-size:11pt;vertical-align:top')); });
   $$('table.kv3 td', box).forEach(c => c.setAttribute('style', 'padding:2px 6px;vertical-align:top'));
   $$('.ttd-blk', box).forEach(t => t.outerHTML = `<p style="text-align:right">${$$('div', t).map(x => x.textContent).filter(Boolean).join('<br><br>')}</p>`);
+  $$('p.ind', box).forEach(x => x.setAttribute('style', 'text-align:justify;text-indent:1.25cm'));
+  $$('p.butir', box).forEach(x => x.setAttribute('style', 'text-align:justify;margin-left:0.6cm;text-indent:-0.6cm'));
   $$('p', box).forEach(x => { if (!x.getAttribute('style')) x.setAttribute('style', 'text-align:justify'); });
   return `<div style='${css}'>${box.innerHTML}</div>`;
 }

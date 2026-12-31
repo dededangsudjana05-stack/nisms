@@ -49,6 +49,15 @@ async function paginate(wrap, html, draf, opt = {}) {
   };
   const over = () => box.scrollHeight > box.clientHeight + 1;
   const fresh = () => box.children.length === 0;
+  // Pindah halaman sambil membawa judul/sub-judul yang tertinggal di bawah halaman lama
+  // (dan, bila diminta, satu paragraf terakhir agar tanda tangan tidak sendirian)
+  const isHead = el => el && el.classList && (el.classList.contains('sub-h') || el.classList.contains('sub-h2') || el.classList.contains('sub-in'));
+  const pageBreak = (ikut) => {
+    const bawa = [];
+    while (box.children.length > bawa.length + 1 && isHead(box.lastElementChild)) bawa.unshift(box.removeChild(box.lastElementChild));
+    if (ikut && !bawa.length && box.children.length > 1) { const l = box.lastElementChild; if (l.tagName === 'P') bawa.unshift(box.removeChild(l)); }
+    newPage(); bawa.forEach(x => box.appendChild(x));
+  };
 
   // Pecah satu baris tabel yang berisi daftar (ol/ul): butir yang muat tetap di halaman ini
   function splitRow(r, tb) {
@@ -79,8 +88,9 @@ async function paginate(wrap, html, draf, opt = {}) {
       if (rest) rows.unshift(rest);
       else if (!tb.rows.length && box.children.length === 1) { tb.appendChild(r); continue; } // tidak bisa dipecah: biarkan
       else rows.unshift(r);
-      if (!tb.rows.length) c.remove();
-      newPage(); [c, tb] = shell();
+      const kosongHal = !tb.rows.length; if (kosongHal) c.remove();
+      if (kosongHal) pageBreak(); else newPage();
+      [c, tb] = shell();
     }
   }
 
@@ -91,7 +101,7 @@ async function paginate(wrap, html, draf, opt = {}) {
     if (!over()) return;
     box.removeChild(node);
     if (node.tagName === 'TABLE' && node.querySelector('tr')) return placeTable(node);
-    if (!fresh()) { newPage(); return place(node); }
+    if (!fresh() && ![...box.children].every(isHead)) { pageBreak(node.dataset && node.dataset.ikut); return place(node); }
     box.appendChild(node); // lebih besar dari satu halaman: tampilkan apa adanya
   }
 
@@ -104,11 +114,7 @@ async function paginate(wrap, html, draf, opt = {}) {
   // Halaman kosong di akhir dibuang
   const pages = $$('.lembar', wrap); const lastP = pages[pages.length - 1];
   if (lastP && !lastP.querySelector('.dok').children.length && pages.length > 1) lastP.remove();
-  // Judul/sub-judul tidak boleh tertinggal sendirian di bawah halaman
-  $$('.lembar .dok', wrap).forEach((d, i, all) => {
-    const last = d.lastElementChild, next = all[i + 1];
-    if (last && next && (last.classList.contains('sub-h') || last.classList.contains('sub-h2'))) { next.prepend(last); const l2 = d.lastElementChild; if (l2 && l2.classList.contains('sub-h')) next.prepend(l2); }
-  });
+  // (judul yatim sudah dibawa ke halaman berikut saat pindah halaman)
   if (opt.nomor) {
     // romawi untuk bagian awal, angka mulai dari elemen data-hal="arab"; sampul tanpa nomor
     const ROM = ['', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii', 'xiii', 'xiv', 'xv'];
