@@ -93,7 +93,7 @@ Pages.sopEdit = async function (id) {
   const drawSteps = () => {
     $('#steps').innerHTML = steps.map((l, i) => `<div class="step" data-i="${i}"><span class="no">${i + 1}</span><input type="text" data-k="uraian" value="${esc(l.uraian)}" placeholder="Uraian langkah">
       <input type="text" class="opt" data-k="pelaksana" value="${esc(l.pelaksana)}" placeholder="Pelaksana"><select class="opt" data-k="frekuensi">${opt(FREK, l.frekuensi || 'harian')}</select>
-      <label class="check opt"><input type="checkbox" data-k="wajib_bukti" ${l.wajib_bukti ? 'checked' : ''}> Wajib</label><button type="button" class="btn btn-ghost btn-icon" data-x="${i}" aria-label="Hapus">${ic('delete')}</button></div>`).join('') || `<p class="muted">Belum ada langkah. Gunakan AI atau klik "+ Langkah".</p>`;
+      <label class="check opt" title="Pelaksana wajib melampirkan foto/dokumen"><input type="checkbox" data-k="wajib_bukti" ${l.wajib_bukti ? 'checked' : ''}> Wajib bukti</label><label class="check opt" title="Langkah anjuran tetap tertulis di SOP, tetapi tidak masuk checklist harian"><input type="checkbox" data-k="anjuran" ${l.anjuran ? 'checked' : ''}> Anjuran</label><button type="button" class="btn btn-ghost btn-icon" data-x="${i}" aria-label="Hapus">${ic('delete')}</button></div>`).join('') || `<p class="muted">Belum ada langkah. Gunakan AI atau klik "+ Langkah".</p>`;
   };
   drawSteps();
   $('#steps').addEventListener('input', e => { const s = e.target.closest('[data-i]'); if (s && e.target.dataset.k) steps[s.dataset.i][e.target.dataset.k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; });
@@ -132,7 +132,7 @@ Pages.sopEdit = async function (id) {
     $('#ai-pakai', m).onclick = () => {
       if (x.judul) $('[name=judul]').value = x.judul;
       ['tujuan', 'ruang_lingkup', 'definisi', 'pihak_terkait', 'indikator', 'dokumen_terkait', 'referensi'].forEach(k => { const el = $(`[name=${k}]`); if (el) el.value = x[k] || ''; });
-      steps = x.langkah.map(l => ({ uraian: l.uraian, pelaksana: l.pelaksana, frekuensi: l.frekuensi, wajib_bukti: l.wajib_bukti })); drawSteps();
+      const lama = {}; steps.forEach(l => lama[l.uraian] = l.anjuran); steps = x.langkah.map(l => ({ uraian: l.uraian, pelaksana: l.pelaksana, frekuensi: l.frekuensi, wajib_bukti: l.wajib_bukti, anjuran: !!(l.anjuran || lama[l.uraian]) })); drawSteps();
       const cr = $('[name=catatan_revisi]'); if (cr && !cr.value) cr.value = x.perubahan.slice(0, 3).join('; ').substring(0, 200);
       $('#ai-ubah').value = ''; m.close(); S.viewDirty = true;
       toast('Perubahan dipakai di formulir. Periksa lagi, lalu klik Simpan Draf atau Simpan & Ajukan.', 'success', 7000);
@@ -227,13 +227,14 @@ Pages.sopDetail = async function (id, showDraft) {
     <div class="doc-kop"><b style="font:700 16px var(--f-display);color:var(--heading)">STANDAR OPERASIONAL PROSEDUR</b><div style="font:600 18px var(--f-display);margin-top:4px">${esc(s.judul)}</div></div>
     <dl class="kv mb"><dt>Nomor</dt><dd>${esc(s.nomor || '—')}</dd><dt>Versi</dt><dd>${tampil ? 'v' + tampil.no_versi + ' ' + badge(tampil.status) : '—'}</dd><dt>Penanggung jawab</dt><dd>${esc(s.pj_nama)}</dd><dt>Untuk murid</dt><dd>${esc(s.kelas_label || 'Semua kelas')}</dd><dt>Wajib bagi</dt><dd>${[s.pegawai_label].concat(String(s.sasaran_roles || '').split(',').filter(Boolean).map(x => ROLE_NAMA[x] || x)).filter(Boolean).join(', ') || '—'}${s.ranah_label ? ` <span class="badge b-blue">khusus bagian ${esc(s.ranah_label)}</span>` : ''}</dd>${tampil && tampil.tgl_berlaku ? `<dt>Berlaku mulai</dt><dd>${tgl(tampil.tgl_berlaku)}</dd>` : ''}</dl>
     ${[['Tujuan', 'tujuan'], ['Ruang Lingkup', 'ruang_lingkup'], ['Definisi', 'definisi'], ['Pihak Terkait', 'pihak_terkait']].filter(x => isi[x[1]]).map(x => `<h4>${x[0]}</h4><p>${esc(isi[x[1]])}</p>`).join('')}
-    <h4>Langkah-langkah</h4><div class="tbl-wrap"><table class="tbl"><thead><tr><th>No</th><th>Uraian</th><th>Pelaksana</th><th>Frekuensi</th><th>Bukti</th></tr></thead><tbody>${(isi.langkah || []).map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.uraian)}</td><td>${esc(l.pelaksana)}</td><td>${FREK_NAMA[l.frekuensi] || '-'}</td><td>${l.wajib_bukti ? '<span class="badge b-gold">Wajib</span>' : '—'}</td></tr>`).join('')}</tbody></table></div>
+    <h4>Langkah-langkah</h4><div class="tbl-wrap"><table class="tbl"><thead><tr><th>No</th><th>Uraian</th><th>Pelaksana</th><th>Frekuensi</th><th>Bukti</th></tr></thead><tbody>${(isi.langkah || []).map((l, i) => `<tr${l.anjuran ? ' style="opacity:.75"' : ''}><td>${i + 1}</td><td>${esc(l.uraian)}${l.anjuran ? ' <span class="badge b-gray">Anjuran</span>' : ''}</td><td>${esc(l.pelaksana)}</td><td>${FREK_NAMA[l.frekuensi] || '-'}</td><td>${l.wajib_bukti ? '<span class="badge b-gold">Wajib</span>' : '—'}</td></tr>`).join('')}</tbody></table></div>
     ${[['Indikator Keberhasilan', 'indikator'], ['Dokumen / Formulir Terkait', 'dokumen_terkait'], ['Referensi', 'referensi']].filter(x => isi[x[1]]).map(x => `<h4>${x[0]}</h4><p>${esc(isi[x[1]])}</p>`).join('')}
   </div>
   <div class="stack"><div class="card"><div class="card-head"><h3>${ic('history', 'fill')} Riwayat Versi</h3></div><div class="card-body"><ul class="timeline">${versi.map(v => `<li class="${v.id === s.versi_aktif_id ? 'on' : ''}"><b>Versi ${v.no_versi}</b> ${badge(v.status)}${v.dibuat_ai === 'Y' ? ' <span class="badge b-purple">AI</span>' : ''}
       <div class="small muted">${esc(v.catatan_revisi || '')}</div><div class="small muted">Dibuat ${tgl(v.created_at)}${v.disahkan_nama ? ' · Disahkan ' + esc(v.disahkan_nama) + ' ' + tgl(v.tgl_sah) : ''}${v.tgl_berlaku ? ' · Berlaku ' + tgl(v.tgl_berlaku) : ''}</div>${v.pdf_url ? `<a class="small" href="${esc(v.pdf_url)}" target="_blank" rel="noopener">${ic('picture_as_pdf')} PDF v${v.no_versi}</a>` : ''}</li>`).join('')}</ul></div></div>
-    ${aktif ? `<div class="card card-pad"><b>${ic('task_alt', 'fill')} Checklist aktif</b><p class="small muted mt">${r.items.length} langkah menjadi checklist bagi peran sasaran sejak ${tgl(aktif.tgl_berlaku)}.</p><div class="row"><a class="btn btn-sm btn-outline" href="#/tugas-sop">Lihat tugas saya</a>${hasRole('KS', 'KY', 'SDM', 'PY', ...R_KOR) ? `<a class="btn btn-sm btn-outline" href="#/sop-monitor">Monitoring</a>` : ''}</div></div>` : ''}
+    ${aktif ? `<div class="card card-pad"><b>${ic('task_alt', 'fill')} Checklist aktif</b><p class="small muted mt">${r.items.filter(x => x.wajib !== 'N').length} langkah wajib menjadi checklist${r.items.some(x => x.wajib === 'N') ? ` (${r.items.filter(x => x.wajib === 'N').length} anjuran tidak dicentang)` : ''} bagi pelaksana sejak ${tgl(aktif.tgl_berlaku)}.</p><div class="row"><a class="btn btn-sm btn-outline" href="#/tugas-sop">Lihat tugas saya</a>${hasRole('KS', 'KY', 'SDM', 'PY', ...R_KOR) ? `<a class="btn btn-sm btn-outline" href="#/sop-monitor">Monitoring</a>` : ''}</div></div>` : ''}
     ${s.status === 'Disahkan' && hasRole('KS', 'KY', 'SDM') ? `<button class="btn btn-outline btn-sm" id="b-sasaran">${ic('group')} Atur Pelaksana</button>` : ''}
+    ${s.status === 'Disahkan' && hasRole('KS', 'KY', 'SDM') ? `<button class="btn btn-outline btn-sm" id="b-wajib">${ic('checklist')} Atur Langkah Wajib</button>` : ''}
     ${r.bisa_hapus ? `<button class="btn btn-danger btn-sm" id="b-hapus">${ic('delete_forever')} Hapus SOP</button>` : ''}
     ${s.status === 'Disahkan' && r.bisa_nonaktif ? `<button class="btn btn-danger btn-sm" id="b-nonaktif">${ic('block')} Nyatakan tidak berlaku</button>` : ''}
   </div></div>`;
@@ -253,6 +254,19 @@ Pages.sopDetail = async function (id, showDraft) {
       foot: `<button class="btn btn-ghost" data-close>Batal</button><button class="btn btn-gold" id="sas-ok">${ic('save')} Simpan</button>` });
     $('#sas-ok', m).onclick = async e => { const d = formObj($('#sas', m)); d.id = id; if (await run(e.target, () => API.call('sopSasaran', d))) { m.close(); await API.call('sopGet', { id }, { fresh: true }); Pages.sopDetail(id); } };
   });
+  on('#b-wajib', () => {
+    const FN = FREK_NAMA;
+    const m = modal({ title: 'Atur Langkah Wajib', wide: true, body: `<p class="small muted" style="margin-top:0"><b>${esc(s.judul)}</b>. Centang langkah yang <b>wajib</b> dikerjakan dan dicentang pelaksana. Langkah yang tidak dicentang menjadi <b>Anjuran</b>: tetap tertulis di SOP, tetapi tidak muncul di checklist dan tidak mengurangi nilai kepatuhan. Berlaku langsung tanpa pengesahan ulang.</p>
+      <div class="row mb"><button type="button" class="btn btn-sm btn-ghost" id="wj-all">Centang semua</button><button type="button" class="btn btn-sm btn-ghost" id="wj-har">Hanya harian</button><span class="small muted" id="wj-n"></span></div>
+      <div id="wj" style="max-height:55vh;overflow:auto">${r.items.map(it => `<label class="task" style="cursor:pointer"><input type="checkbox" value="${it.id}" data-f="${it.frekuensi}" ${it.wajib !== 'N' ? 'checked' : ''} style="width:20px;height:20px;margin-top:2px"><div class="txt"><div>${it.urutan}. ${esc(it.uraian)}</div><div class="meta"><span class="badge b-gray">${FN[it.frekuensi] || ''}</span>${it.wajib_bukti === 'Y' ? '<span class="badge b-gold">Wajib bukti</span>' : ''}</div></div></label>`).join('')}</div>`,
+      foot: `<button class="btn btn-ghost" data-close>Batal</button><button class="btn btn-gold" id="wj-ok">${ic('save')} Simpan</button>` });
+    const cb = () => $$('#wj input', m);
+    const hit = () => { const n = cb().filter(x => x.checked).length; $('#wj-n', m).textContent = n + ' wajib · ' + (cb().length - n) + ' anjuran'; };
+    $('#wj', m).onchange = hit; hit();
+    $('#wj-all', m).onclick = () => { cb().forEach(x => x.checked = true); hit(); };
+    $('#wj-har', m).onclick = () => { cb().forEach(x => x.checked = x.dataset.f === 'harian'); hit(); };
+    $('#wj-ok', m).onclick = async e => { const anjuran = cb().filter(x => !x.checked).map(x => x.value); if (await run(e.target, () => API.call('sopWajib', { id, anjuran }))) { m.close(); await API.call('sopGet', { id }, { fresh: true }); Pages.sopDetail(id); } };
+  });
   on('#b-hapus', async () => {
     if (await confirmBox(`Hapus permanen SOP <b>${esc(s.judul)}</b> beserta semua versinya? Tindakan ini tidak bisa dibatalkan.`, { danger: true, ok: 'Hapus permanen' }) && await run(null, () => API.call('sopHapus', { id }))) go('/sop');
   });
@@ -265,6 +279,46 @@ Pages.sopDetail = async function (id, showDraft) {
   });
 };
 
+/* Tampilan ringkas Tugas SOP Saya: yang belum dikerjakan di atas, yang sudah selesai dilipat,
+   langkah "per kegiatan" dikumpulkan dalam satu kotak "Laporkan kegiatan" */
+function sopTaskRow(it) {
+  const done = it.status === 'Terlaksana', no = it.status === 'Tidak Terlaksana', pk = it.frekuensi === 'per_kegiatan';
+  return `<div class="task ${done ? 'done' : no ? 'no' : ''}"><button class="tick" data-it="${it.id}" data-b="${it.wajib_bukti}" aria-label="Tandai terlaksana" title="${pk ? 'Laporkan kegiatan' : 'Tandai terlaksana'}">${ic(no ? 'close' : pk && it.laporan_hari_ini ? 'add' : 'check')}</button>
+    <div class="txt"><div>${esc(it.uraian)}</div><div class="meta">${it.frekuensi !== 'harian' ? `<span class="badge b-gray">${FREK_NAMA[it.frekuensi]}${pk ? '' : ' · ' + it.periode}</span>` : ''}${it.wajib_bukti === 'Y' ? '<span class="badge b-gold">Wajib bukti</span>' : ''}${pk && it.laporan_hari_ini ? `<span class="badge b-green">${it.laporan_hari_ini}× dilaporkan</span>` : ''}${it.status && !done ? badge(it.status) : ''}${it.bukti_url ? `<a class="small" href="${esc(it.bukti_url)}" target="_blank" rel="noopener">${ic('attach_file')} bukti</a>` : ''}</div>${it.catatan ? `<div class="small muted">${esc(it.catatan)}</div>` : ''}</div>
+    ${!done && !pk ? `<button class="btn btn-sm btn-ghost" data-no="${it.id}" title="Tidak terlaksana">${ic('more_horiz')}</button>` : ''}</div>`;
+}
+function sopTasksBody(r) {
+  if (!r.items.length) return `<div class="card">${emptyState('task_alt', 'Tidak ada SOP untuk Anda', 'Checklist muncul otomatis setelah SOP yang menyasar peran Anda disahkan.')}</div>`;
+  const buka = k => { try { return localStorage.getItem('nisms_tk_' + k) === '1'; } catch (e) { return false; } };
+  const ORD = { harian: 0, mingguan: 1, bulanan: 2 };
+  const sisa = [], selesai = [], kegiatan = [];
+  r.items.forEach(s => {
+    const rutin = s.items.filter(i => i.frekuensi !== 'per_kegiatan');
+    const blm = rutin.filter(i => i.status !== 'Terlaksana').sort((a, b) => ORD[a.frekuensi] - ORD[b.frekuensi]);
+    const sdh = rutin.filter(i => i.status === 'Terlaksana');
+    const pk = s.items.filter(i => i.frekuensi === 'per_kegiatan');
+    if (blm.length) sisa.push({ s, items: blm });
+    if (sdh.length) selesai.push({ s, items: sdh });
+    if (pk.length) kegiatan.push({ s, items: pk });
+  });
+  const head = (s, n) => `<div class="card-head"><h3>${ic('menu_book', 'fill')} ${esc(s.judul)}</h3><span class="row"><span class="badge b-gray">${n}</span>${s.pdf_url ? `<a class="btn btn-sm btn-ghost" href="${esc(s.pdf_url)}" target="_blank" rel="noopener" aria-label="Buka PDF SOP">${ic('picture_as_pdf')}</a>` : ''}</span></div>`;
+  const body = items => `<div class="card-body" style="padding-top:2px;padding-bottom:2px">${items.map(sopTaskRow).join('')}</div>`;
+  let h = '';
+  if (sisa.length) h += `<div class="eyebrow mb">Belum dikerjakan</div>` + sisa.map(x => `<div class="card mb">${head(x.s, x.items.length + ' tersisa')}${body(x.items)}</div>`).join('');
+  else if (r.wajib) h += `<div class="card card-pad mb" style="border-color:var(--green,#16a34a)">${ic('verified', 'fill')} <b>Semua tugas wajib untuk hari ini sudah selesai.</b> <span class="muted">Jazakallahu khairan.</span></div>`;
+  if (kegiatan.length) {
+    const n = kegiatan.reduce((a, x) => a + x.items.length, 0), lap = kegiatan.reduce((a, x) => a + x.items.reduce((b, i) => b + (i.laporan_hari_ini || 0), 0), 0);
+    h += `<details class="card mb tk-lipat" data-k="kegiatan" ${buka('kegiatan') ? 'open' : ''}><summary class="card-head" style="cursor:pointer"><h3>${ic('event_note', 'fill')} Laporkan kegiatan</h3><span class="row"><span class="small muted">Dikerjakan hanya saat kegiatannya terjadi</span><span class="badge b-gray">${n} langkah${lap ? ' · ' + lap + '× dilaporkan hari ini' : ''}</span></span></summary>
+      ${kegiatan.map(x => `<div class="card-body" style="padding-top:2px;padding-bottom:2px"><div class="small b" style="margin:8px 0 2px">${esc(x.s.judul)}</div>${x.items.map(sopTaskRow).join('')}</div>`).join('')}</details>`;
+  }
+  if (selesai.length) {
+    const n = selesai.reduce((a, x) => a + x.items.length, 0);
+    h += `<details class="card mb tk-lipat" data-k="selesai" ${buka('selesai') ? 'open' : ''}><summary class="card-head" style="cursor:pointer"><h3>${ic('task_alt', 'fill')} Sudah dikerjakan</h3><span class="badge b-green">${n} langkah</span></summary>
+      ${selesai.map(x => `<div class="card-body" style="padding-top:2px;padding-bottom:2px"><div class="small b" style="margin:8px 0 2px">${esc(x.s.judul)}</div>${x.items.map(sopTaskRow).join('')}</div>`).join('')}</details>`;
+  }
+  return h;
+}
+
 /* ---------- Tugas SOP Saya (checklist + bukti) ---------- */
 Pages.sopTasks = async function (tanggal) {
   tanggal = tanggal || todayISO();
@@ -273,13 +327,9 @@ Pages.sopTasks = async function (tanggal) {
   const kemarin = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); })();
   $('#view').innerHTML = pageHead('Pelaksanaan SOP', 'Tugas SOP Saya', 'Centang langkah yang sudah dilaksanakan', `<input type="date" id="tg" value="${tanggal}" min="${kemarin}" max="${todayISO()}" style="width:auto" aria-label="Tanggal"><a class="btn btn-outline" href="#/cetak/rekap-tugas/${encodeURIComponent(S.user.id + '~' + tanggal.substring(0, 7))}">${ic('calendar_month')} Rekap Bulanan</a>`) +
     (tanggal < todayISO() ? `<div class="card card-pad mb small" style="border-color:var(--gold)">${ic('history')} Anda mengisi laporan <b>kemarin</b>. Laporan susulan diterima paling lambat H+1 dan ditandai <b>dilapor terlambat</b>.</div>` : '') +
-    `<div class="card card-pad mb"><div class="row between"><div><b>${r.selesai} dari ${r.wajib} langkah</b> <span class="muted">terlaksana untuk periode ${tgl(tanggal)}</span></div><b style="font:700 22px var(--f-display);color:var(--heading)">${persen}%</b></div><div class="mt">${progress(persen)}</div></div>` +
-    (r.items.length ? r.items.map(s => `<div class="card mb"><div class="card-head"><h3>${ic('menu_book', 'fill')} ${esc(s.judul)}</h3><span class="row"><span class="small muted">${esc(s.nomor)}</span>${s.pdf_url ? `<a class="btn btn-sm btn-ghost" href="${esc(s.pdf_url)}" target="_blank" rel="noopener">${ic('picture_as_pdf')}</a>` : ''}</span></div><div class="card-body" style="padding-top:2px;padding-bottom:2px">
-      ${s.items.map(it => { const done = it.status === 'Terlaksana', no = it.status === 'Tidak Terlaksana', pk = it.frekuensi === 'per_kegiatan';
-        return `<div class="task ${done ? 'done' : no ? 'no' : ''}"><button class="tick" data-it="${it.id}" data-b="${it.wajib_bukti}" aria-label="Tandai terlaksana" title="${pk ? 'Laporkan kegiatan' : 'Tandai terlaksana'}">${ic(no ? 'close' : pk && it.laporan_hari_ini ? 'add' : 'check')}</button>
-        <div class="txt"><div>${esc(it.uraian)}</div><div class="meta"><span class="badge b-gray">${FREK_NAMA[it.frekuensi]}${pk ? '' : ' · ' + it.periode}</span>${it.wajib_bukti === 'Y' ? '<span class="badge b-gold">Wajib bukti</span>' : ''}${pk && it.laporan_hari_ini ? `<span class="badge b-green">${it.laporan_hari_ini}× dilaporkan</span>` : ''}${it.status ? badge(it.status) : ''}${it.bukti_url ? `<a class="small" href="${esc(it.bukti_url)}" target="_blank" rel="noopener">${ic('attach_file')} bukti</a>` : ''}</div>${it.catatan ? `<div class="small muted">${esc(it.catatan)}</div>` : ''}</div>
-        ${!done ? `<button class="btn btn-sm btn-ghost" data-no="${it.id}" title="Tidak terlaksana">${ic('more_horiz')}</button>` : ''}</div>`; }).join('')}
-    </div></div>`).join('') : `<div class="card">${emptyState('task_alt', 'Tidak ada SOP untuk Anda', 'Checklist muncul otomatis setelah SOP yang menyasar peran Anda disahkan.')}</div>`);
+    `<div class="card card-pad mb"><div class="row between"><div><b>${r.selesai} dari ${r.wajib} langkah wajib</b> <span class="muted">terlaksana untuk periode ${tgl(tanggal)}</span></div><b style="font:700 22px var(--f-display);color:var(--heading)">${persen}%</b></div><div class="mt">${progress(persen)}</div></div>` +
+    sopTasksBody(r);
+  $$('.tk-lipat').forEach(d => d.addEventListener('toggle', () => { try { localStorage.setItem('nisms_tk_' + d.dataset.k, d.open ? '1' : ''); } catch (e) { } }));
   $('#tg').onchange = e => Pages.sopTasks(e.target.value);
   const report = (itemId, wajib, status) => {
     const m = modal({ title: status === 'Tidak' ? 'Laporkan tidak terlaksana' : 'Laporkan pelaksanaan', body: `<div class="form">${status !== 'Tidak' ? field('Bukti pelaksanaan' + (wajib === 'Y' ? ' *' : ' (opsional)'), '<input type="file" id="bk" accept="image/*,application/pdf" capture="environment">', 'Foto atau PDF, maks 5 MB') : ''}${field(status === 'Tidak' ? 'Alasan *' : 'Catatan (opsional)', '<textarea id="ct"></textarea>')}</div>`,

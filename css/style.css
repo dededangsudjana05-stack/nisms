@@ -809,3 +809,8 @@ select, input, textarea { max-width: 100%; }
 .dok table.rekap td, .dok table.rekap th { font-size: 7pt; padding: 1px 2px; }
 .dok table.rekap td.rk-x { color: #B91C1C; } .dok table.rekap td.rk-t { color: #B45309; font-weight: 700; }
 @media (max-width: 900px) { .lt-list { grid-template-columns: 1fr; } .lt-galeri { grid-template-columns: repeat(2, 1fr); } }
+/* Tugas SOP ringkas: kotak lipat */
+details.card > summary { list-style: none; }
+details.card > summary::-webkit-details-marker { display: none; }
+details.card > summary h3::after { content: '▾'; margin-left: 8px; font-size: 12px; opacity: .6; display: inline-block; transition: transform .2s; }
+details.card[open] > summary h3::after { transform: rotate(180deg); }

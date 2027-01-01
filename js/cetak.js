@@ -176,7 +176,7 @@ const RENDER = {
     let L = 0; const sub = t => `<div class="sub-h">${String.fromCharCode(65 + L++)}. ${t}</div>`;
     [['Tujuan', 'tujuan'], ['Ruang Lingkup', 'ruang_lingkup']].forEach(x => { if (isi[x[1]]) h += sub(x[0]) + `<p class="pre">${esc(isi[x[1]])}</p>`; });
     h += sub('Prosedur / Langkah-langkah') + `<table class="bord"><thead><tr><th style="width:7%">No</th><th>Uraian Kegiatan</th><th style="width:20%">Pelaksana</th><th style="width:15%">Frekuensi</th><th style="width:11%">Bukti</th></tr></thead><tbody>
-      ${(isi.langkah || []).map((l, i) => `<tr><td class="c">${i + 1}</td><td>${esc(l.uraian)}</td><td>${esc(l.pelaksana || '-')}</td><td>${FN[l.frekuensi] || '-'}</td><td class="c">${l.wajib_bukti ? 'Wajib' : '-'}</td></tr>`).join('')}</tbody></table>`;
+      ${(isi.langkah || []).map((l, i) => `<tr><td class="c">${i + 1}</td><td>${esc(l.uraian)}${l.anjuran ? ' <i>(anjuran)</i>' : ''}</td><td>${esc(l.pelaksana || '-')}</td><td>${FN[l.frekuensi] || '-'}</td><td class="c">${l.wajib_bukti ? 'Wajib' : '-'}</td></tr>`).join('')}</tbody></table>`;
     const pel = [s.pegawai_label].concat(String(s.sasaran_roles || '').split(',').filter(Boolean).map(x => ROLE_NAMA[x] || x)).filter(Boolean).join(', ');
     h += sub('Berlaku Untuk') + `<table class="kv3"><tr><td>Murid</td><td>:</td><td>${esc(s.kelas_label || 'Semua kelas')}</td></tr><tr><td>Dilaksanakan oleh</td><td>:</td><td>${esc(pel || '-')}</td></tr></table>`;
     [['Definisi', 'definisi'], ['Pihak Terkait', 'pihak_terkait'], ['Indikator Keberhasilan', 'indikator'], ['Dokumen / Formulir Terkait', 'dokumen_terkait'], ['Referensi', 'referensi']].forEach(x => { if (isi[x[1]]) h += sub(x[0]) + `<p class="pre">${esc(isi[x[1]])}</p>`; });
