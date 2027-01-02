@@ -107,7 +107,8 @@ Pages.absen = async function () {
     <div class="today mt"><div class="box"><div class="k">${ic('login')} Masuk${info.hari_kerja ? ' · jadwal ' + esc(U.jam_masuk) : ''}</div><div class="v tabnum">${masuk ? masuk.waktu.substring(11, 16) : '--:--'}</div>${masuk ? badge(masuk.status) : ''}</div><div class="box"><div class="k">${ic('logout')} Pulang${info.hari_kerja ? ' · jadwal ' + esc(U.jam_pulang) : ''}</div><div class="v tabnum">${pulang ? pulang.waktu.substring(11, 16) : '--:--'}</div>${pulang ? badge(pulang.status) : ''}</div></div>
     ${masuk && pulang ? `<div class="card card-pad mt center"><b>${ic('task_alt', 'fill')} Absensi hari ini sudah lengkap.</b><div class="small muted">Jazakallahu khairan atas amanah hari ini.</div></div>` :
       `<div class="absen-btns"><button class="btn btn-gold" id="b-in" ${masuk ? 'disabled' : ''}>${ic('login')} Absen Masuk</button><button class="btn btn-navy" id="b-out" ${!masuk || pulang ? 'disabled' : ''}>${ic('logout')} Absen Pulang</button></div>`}
-    <p class="small muted center mt">Foto dan lokasi hanya dipakai sebagai bukti kehadiran.</p>`;
+    <p class="small muted center mt">Foto dan lokasi hanya dipakai sebagai bukti kehadiran.</p>
+    <p class="small center">Berhalangan masuk hari ini? <a href="#/izin">${ic('event_busy')} Ajukan izin / sakit / dinas luar</a></p>`;
   if (masuk && pulang) return;
   if (!masuk) { const bo = $('#b-out'); bo.disabled = false; bo.title = 'Bila lupa absen masuk'; bo.classList.replace('btn-navy', 'btn-outline'); }
 

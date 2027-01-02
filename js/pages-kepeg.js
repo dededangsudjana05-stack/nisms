@@ -43,7 +43,7 @@ Pages.absensi = async function (tab, q = {}) {
       if (r.tren.length) drawChart('c-ab', 'line', r.tren.map(x => x.bulan), [{ label: 'Kehadiran (%)', data: r.tren.map(x => x.persen) }], { max: 100 });
       dataTable($('#ab-t'), { rows: r.rows, exportName: 'rekap-absensi-' + bulan, filters: [{ key: 'ranah', label: 'Semua ranah', options: ['Guru', 'TU', 'Keuangan', 'Kebersihan', 'Keamanan'].map(x => ({ v: x, l: x })) }],
         columns: [{ key: 'nama', label: 'Pegawai', render: x => `<a href="#" data-p="${x.pegawai_id}"><b>${esc(x.nama)}</b></a><span class="sub">${esc(x.jabatan || '')} · ${esc(x.unit || '')}</span>` },
-          { key: 'hari_kerja', label: 'Hari kerja' }, { key: 'hadir', label: 'Hadir' }, { key: 'tepat', label: 'Tepat' }, { key: 'terlambat', label: 'Terlambat' }, { key: 'pulang_awal', label: 'Pulang awal' }, { key: 'tanpa_pulang', label: 'Tanpa absen pulang' }, { key: 'tidak_hadir', label: 'Tidak hadir' },
+          { key: 'hari_kerja', label: 'Hari kerja' }, { key: 'hadir', label: 'Hadir' }, { key: 'tepat', label: 'Tepat' }, { key: 'terlambat', label: 'Terlambat' }, { key: 'pulang_awal', label: 'Pulang awal' }, { key: 'tanpa_pulang', label: 'Tanpa absen pulang' }, { key: 'izin', label: 'Izin' }, { key: 'sakit', label: 'Sakit' }, { key: 'dinas_luar', label: 'Dinas luar' }, { key: 'cuti', label: 'Cuti' }, { key: 'tidak_hadir', label: 'Alpa' },
           { key: 'persen_hadir', label: '% Hadir', render: x => `<div style="min-width:110px">${progress(x.persen_hadir)}<span class="small">${pct(x.persen_hadir)}</span></div>` }] });
       $('#ab-t').addEventListener('click', async e => {
         const a = e.target.closest('[data-p]'); if (!a) return; e.preventDefault();

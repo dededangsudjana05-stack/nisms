@@ -29,6 +29,7 @@ const STATUS_COLOR = {
   'Diajukan': 'blue', 'Berjalan': 'blue', 'Diperiksa': 'purple', 'Diusulkan': 'blue', 'Diunggah': 'blue', 'Terjadwal': 'blue', 'Dalam Proses': 'blue', 'Dinilai': 'blue', 'Muhasabah': 'purple',
   'Draf': 'gray', 'Belum': 'gray', 'Usang': 'gray',
   'Revisi': 'gold', 'Perlu Revisi': 'gold', 'Dikembalikan': 'gold', 'Terlambat': 'gold', 'Pulang Awal': 'gold', 'Terbuka': 'gold',
+  'Izin': 'purple', 'Sakit': 'purple', 'Dinas Luar': 'blue', 'Cuti': 'purple', 'Dibatalkan': 'gray', 'Ditolak': 'red',
   'Tidak Berlaku': 'red', 'Dicabut': 'red', 'Tidak Hadir': 'red', 'Tidak Terlaksana': 'red'
 };
 function badge(s) { if (!s) return ''; const k = Object.keys(STATUS_COLOR).find(x => String(s).indexOf(x) === 0); return `<span class="badge b-${STATUS_COLOR[s] || (k ? STATUS_COLOR[k] : 'gray')}">${esc(s)}</span>`; }

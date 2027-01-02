@@ -207,6 +207,7 @@
     const M = {
       '/beranda': absenOk && { i: 'face', t: 'Absen', go: () => go('/absen') },
       '/sop': (typeof SOP_EDITOR !== 'undefined' ? can(...SOP_EDITOR) : can('KS')) && !location.hash.includes('/sop/') && { i: 'add', t: 'Buat SOP', go: () => go('/sop/baru') },
+      '/izin': { i: 'add', t: 'Ajukan', go: () => { const b = document.getElementById('iz-add'); if (b) b.click(); } },
       '/rapat': can('KS', 'KY', 'SDM', 'KOR_KURNAS', 'KOR_QURAN', 'KOR_ADAB') && !location.hash.includes('/rapat/') && { i: 'add', t: 'Buat Rapat', go: () => { const b = document.getElementById('rp-add'); if (b) b.click(); } },
       '/dokumen': can('GR', 'WK') && { i: 'upload', t: 'Unggah', go: () => { const b = document.querySelector('[data-up], #up-tp'); if (b) { b.scrollIntoView({ block: 'center' }); b.click(); } else go('/dokumen'); } },
       '/notifikasi': S.unread > 0 && { i: 'done_all', t: 'Baca semua', go: () => { const b = document.getElementById('read-all'); if (b) b.click(); } },

@@ -55,6 +55,7 @@ const NAV = [
   { g: 'Kepegawaian', items: [
     { r: '/pegawai', i: 'badge', t: 'Data Pegawai', roles: ['KS', 'SDM', 'KY', 'PY'] },
     { r: '/absensi', i: 'event_available', t: 'Rekap Absensi' },
+    { r: '/izin', i: 'event_busy', t: 'Izin & Cuti' },
     { r: '/rapor', i: 'grading', t: 'Rapor Kinerja' },
     { r: '/sk', i: 'workspace_premium', t: 'Surat Keputusan' }
   ] },
@@ -93,6 +94,7 @@ const ROUTES = [
   ['supervisi', () => Pages.supervisi()],
   ['supervisi/:id', p => Pages.supervisiDetail(p.id)],
   ['absensi', () => Pages.absensi()],
+  ['izin', () => Pages.izin()],
   ['perangkat', () => Pages.perangkat()],
   ['rapor', () => Pages.rapor()],
   ['rapor/:id', p => Pages.raporDetail(p.id)],
