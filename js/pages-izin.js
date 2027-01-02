@@ -5,16 +5,17 @@
    ===================================================================== */
 const IZIN_IKON = { 'Izin': 'event_busy', 'Sakit': 'medication', 'Dinas Luar': 'directions_car', 'Cuti': 'beach_access' };
 const IZIN_KET = {
-  'Izin': 'Keperluan pribadi/keluarga. Tercatat Izin (bukan alpa), tetap mengurangi persen kehadiran.',
-  'Sakit': 'Tidak mengurangi persen kehadiran. Lebih dari 2 hari wajib foto surat dokter.',
-  'Dinas Luar': 'Tugas sekolah/yayasan di luar kantor. Dihitung hadir.',
-  'Cuti': 'Cuti yang sudah disepakati. Tidak mengurangi persen kehadiran.'
+  'Izin': 'Keperluan pribadi atau keluarga.',
+  'Sakit': 'Lebih dari 2 hari wajib melampirkan foto surat dokter.',
+  'Dinas Luar': 'Tugas sekolah/yayasan di luar sekolah (rapat, pelatihan, lomba).',
+  'Cuti': 'Cuti yang sudah disepakati dengan pimpinan.'
 };
 
 Pages.izin = async function (tab) {
   const r = await API.call('izinList', { unit_id: unitParam() }, { fresh: true });
   tab = tab || (r.pemutus && r.menunggu ? 'masuk' : 'saya');
-  const tabs = [['saya', 'Pengajuan Saya']].concat(r.pemutus ? [['masuk', 'Persetujuan' + (r.menunggu ? ` <span class="badge b-gold">${r.menunggu}</span>` : '')]] : []);
+  const bolehPutus = r.pemutus;
+  const tabs = [['saya', 'Pengajuan Saya']].concat(r.pelihat ? [['masuk', (r.pemutus ? 'Persetujuan' : 'Daftar Izin Pegawai') + (r.menunggu ? ` <span class="badge b-gold">${r.menunggu}</span>` : '')]] : []);
   $('#view').innerHTML = pageHead('Kepegawaian', 'Izin & Cuti', 'Ajukan izin, sakit, dinas luar, atau cuti. Setelah disetujui, rekap absensi otomatis mencatatnya.',
     `<button class="btn btn-gold" id="iz-add">${ic('add')} Ajukan</button>`) +
     (tabs.length > 1 ? `<div class="tabs">${tabs.map(t => `<button class="tab ${t[0] === tab ? 'active' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>` : '') + `<div id="iz"></div>`;
@@ -28,13 +29,13 @@ Pages.izin = async function (tab) {
         <div class="small">${rentang(x)}</div>
         <div class="small muted">${esc(x.alasan)}</div>
         <div class="meta">${x.bukti_url ? `<a class="small" href="${esc(x.bukti_url)}" target="_blank" rel="noopener">${ic('attach_file')} bukti</a>` : ''}${x.pemutus_nama ? `<span class="small muted">oleh ${esc(x.pemutus_nama)}${x.catatan ? ': ' + esc(x.catatan) : ''}</span>` : ''}${pemutus && x.jabatan ? `<span class="small muted">${esc(x.jabatan)}</span>` : ''}</div></div>
-      <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">${pemutus && x.status === 'Menunggu' ? `<button class="btn btn-sm btn-gold" data-ok="${x.id}">${ic('check')} Setujui</button><button class="btn btn-sm btn-outline" data-no="${x.id}">Tolak</button>` : ''}${!pemutus && x.status === 'Menunggu' ? `<button class="btn btn-sm btn-ghost" data-batal="${x.id}">Batalkan</button>` : ''}</div></div>`;
+      <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">${pemutus && bolehPutus && x.status === 'Menunggu' ? `<button class="btn btn-sm btn-gold" data-ok="${x.id}">${ic('check')} Setujui</button><button class="btn btn-sm btn-outline" data-no="${x.id}">Tolak</button>` : ''}${!pemutus && x.status === 'Menunggu' ? `<button class="btn btn-sm btn-ghost" data-batal="${x.id}">Batalkan</button>` : ''}</div></div>`;
   if (tab === 'masuk') {
     const tunggu = r.masuk.filter(x => x.status === 'Menunggu'), lain = r.masuk.filter(x => x.status !== 'Menunggu');
     box.innerHTML = `<div class="card mb"><div class="card-head"><h3>${ic('pending_actions', 'fill')} Menunggu persetujuan</h3><span class="badge b-gray">${tunggu.length}</span></div><div class="card-body" style="padding-top:2px;padding-bottom:2px">${tunggu.length ? tunggu.map(x => kartu(x, true)).join('') : `<div class="small muted" style="padding:14px 0">Tidak ada pengajuan yang menunggu.</div>`}</div></div>
       <div class="card"><div class="card-head"><h3>${ic('history', 'fill')} Riwayat</h3></div><div class="card-body" style="padding-top:2px;padding-bottom:2px">${lain.length ? lain.map(x => kartu(x, true)).join('') : `<div class="small muted" style="padding:14px 0">Belum ada riwayat.</div>`}</div></div>`;
   } else {
-    box.innerHTML = `<div class="card card-pad mb small">${ic('info')} <b>Aturan perhitungan:</b> Dinas Luar dihitung hadir · Sakit dan Cuti tidak mengurangi persen kehadiran · Izin tercatat Izin (bukan alpa) tetapi tetap mengurangi persen kehadiran. Pengajuan paling lambat 7 hari setelah tanggal tidak masuk.</div>
+    box.innerHTML = `<div class="card card-pad mb small">${ic('info')} Setelah disetujui, hari tersebut tercatat di rekap kehadiran sesuai jenisnya. Pengajuan paling lambat 7 hari setelah tanggal tidak masuk.</div>
       <div class="card"><div class="card-body" style="padding-top:2px;padding-bottom:2px">${r.saya.length ? r.saya.map(x => kartu(x, false)).join('') : emptyState('event_available', 'Belum ada pengajuan', 'Bila berhalangan masuk, tekan tombol Ajukan.')}</div></div>`;
   }
   box.addEventListener('click', async e => {
