@@ -315,14 +315,18 @@ Pages.pengaturan = async function (tab = 'umum') {
     body.innerHTML = `<div class="card card-pad mb"><div class="row between"><div><b>Jadwal masuk & pulang per kelompok pegawai</b><div class="small muted">Menentukan status Terlambat, Pulang Awal, dan hari kerja di rekap kehadiran & rapor. Kelompok mengikuti isian <b>Ranah</b> di Data Pegawai.</div></div>
       ${S.units.length > 1 ? `<select id="jw-u" style="width:auto">${opt(S.units, uid)}</select>` : ''}</div></div>
       <div class="grid g2" id="jw">${r.ranah.map(rn => `<div class="card"><div class="card-head"><h3>${ic(ICON[rn] || 'group', 'fill')} ${esc(rn)}</h3><span class="small muted" data-sum="${rn}"></span></div><div class="card-body" style="padding-top:6px;padding-bottom:6px">
-        ${items.map((x, i) => x.ranah === rn ? `<div class="row" style="padding:6px 0;border-bottom:1px dashed var(--outline-variant);flex-wrap:nowrap" data-i="${i}">
+        ${items.map((x, i) => x.ranah === rn ? `<div class="row" style="padding:6px 0;border-bottom:1px dashed var(--outline-variant);flex-wrap:wrap;row-gap:4px" data-i="${i}">
           <b style="width:62px;font-size:13px">${esc(x.nama_hari)}</b>
           <input type="time" data-k="jam_masuk" value="${esc(x.jam_masuk)}" ${x.libur === 'Y' ? 'disabled' : ''} style="width:auto;padding:6px 8px">
           <span class="muted">–</span>
           <input type="time" data-k="jam_pulang" value="${esc(x.jam_pulang)}" ${x.libur === 'Y' ? 'disabled' : ''} style="width:auto;padding:6px 8px">
-          <label class="check" style="margin-left:auto"><input type="checkbox" data-k="libur" ${x.libur === 'Y' ? 'checked' : ''}> Libur</label></div>` : '').join('')}
+          <label class="check" style="margin-left:auto"><input type="checkbox" data-k="libur" ${x.libur === 'Y' ? 'checked' : ''}> Libur</label>
+          <div class="jw-pola" data-akhir="${x.hari >= 6 || x.pola === 'selang' ? 1 : ''}" style="width:100%;padding-left:70px;display:${x.libur === 'Y' || !(x.hari >= 6 || x.pola === 'selang') ? 'none' : 'flex'};gap:6px;align-items:center;flex-wrap:wrap">
+            <select data-k="pola" style="width:auto;padding:4px 8px;font-size:12px"><option value="">Setiap pekan</option><option value="selang" ${x.pola === 'selang' ? 'selected' : ''}>Selang sepekan (bergantian)</option></select>
+            <span class="jw-mulai small" style="display:${x.pola === 'selang' ? 'inline-flex' : 'none'};gap:6px;align-items:center">masuk mulai <input type="date" data-k="mulai" value="${esc(x.mulai || '')}" style="width:auto;padding:4px 8px;font-size:12px"></span>
+          </div></div>` : '').join('')}
       </div></div>`).join('')}</div>
-      <div class="row mt"><button class="btn btn-gold" id="jw-ok">${ic('save')} Simpan Jadwal Kerja</button><span class="small muted">Contoh: centang/hilangkan "Libur" pada hari Ahad untuk TU bila suatu saat bekerja sampai Ahad.</span></div>`;
+      <div class="row mt"><button class="btn btn-gold" id="jw-ok">${ic('save')} Simpan Jadwal Kerja</button><span class="small muted">Untuk piket bergantian (misal Sabtu TU dan Keuangan berselang), pilih "Selang sepekan" lalu isi tanggal Sabtu pertama masing-masing masuk.</span></div>`;
     const sum = () => r.ranah.forEach(rn => { const n = items.filter(x => x.ranah === rn && x.libur !== 'Y').length; $(`[data-sum="${rn}"]`).textContent = n + ' hari kerja'; });
     sum();
     $('#jw').addEventListener('change', e => {
@@ -330,9 +334,19 @@ Pages.pengaturan = async function (tab = 'umum') {
       if (k === 'libur') {
         it.libur = e.target.checked ? 'Y' : 'N';
         $$('input[type=time]', row).forEach(t => t.disabled = e.target.checked);
+        const jp = $('.jw-pola', row); jp.style.display = e.target.checked || !jp.dataset.akhir ? 'none' : 'flex';
         if (!e.target.checked && !it.jam_masuk) { it.jam_masuk = '07:00'; it.jam_pulang = '14:00'; $('[data-k=jam_masuk]', row).value = '07:00'; $('[data-k=jam_pulang]', row).value = '14:00'; }
         sum();
-      } else it[k] = e.target.value;
+      } else {
+        it[k] = e.target.value;
+        if (k === 'pola') {
+          $('.jw-mulai', row).style.display = it.pola === 'selang' ? 'inline-flex' : 'none';
+          if (it.pola === 'selang' && !it.mulai) { // usulkan hari yang sama terdekat (pekan ini)
+            const d = new Date(); const wd = d.getDay() === 0 ? 7 : d.getDay(); d.setDate(d.getDate() + ((Number(it.hari) - wd + 7) % 7));
+            it.mulai = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); $('[data-k=mulai]', row).value = it.mulai;
+          }
+        }
+      }
     });
     const us = $('#jw-u'); if (us) us.onchange = () => { Pages._jadwalUnit = us.value; Pages.pengaturan('jadwal'); };
     $('#jw-ok').onclick = async e => { if (await run(e.target, () => API.call('jadwalSave', { unit_id: uid, items }))) Pages.pengaturan('jadwal'); };
